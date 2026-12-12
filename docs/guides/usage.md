@@ -6,75 +6,106 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 
 | Command | What it does |
 |---|---|
-| `spike-log` | Open the dashboard (Live, History, Alerts, Settings, Menu bar tabs; keys 1-5, q to quit) |
-| `spike-log start` / `stop` | Start or stop the menu bar app (e.g. after "Quit spike-log") |
-| `spike-log status` | Whether the menu bar app runs, start at login, file locations |
+| `spike-log` | Open the dashboard |
+| `spike-log start` / `stop` | Start or stop the menu bar app |
+| `spike-log status` | Version, whether the menu bar app runs, start at login, the last self-stop, file locations |
 | `spike-log daemon` | Run the collector + menu bar in the foreground (`--headless` for no menu bar) |
 | `spike-log install-agent` / `uninstall-agent` | Turn start at login on / off |
 | `spike-log config` | Print the config file path |
-| `spike-log cleanup` | Delete expired history and compact the database now (also runs daily on its own) |
+| `spike-log cleanup` | Delete expired history and compact the database now; it also runs daily |
 
-**Live tab:** the Owner column shows which user each app runs as; an app whose processes run as
-two users (say, you and root) gets a row for each. Press **s** to sort by CPU or memory, and **r**
-to hide or show the apps that run as root.
+## Dashboard
 
-**Kill an app:** press **k** (Kill-it) on an app in the Live table, or press Enter on it and use the
-**Kill-it** button (or **k**) on its history screen. spike-log shows
-the processes it would end and waits for you to confirm (Cancel is the default). It asks the app to
-quit as ⌘Q does, so the app can ask to save; if it is still running after 5 seconds, you can choose
-**Force Quit**, which ends it at once and loses unsaved work. Desktop and system processes, spike-log
-itself, the terminal running the dashboard and other users' processes are refused. Every quit is
-listed in the Alerts tab. spike-log never quits anything on its own.
+| Tab | Shows |
+|---|---|
+| **Live** | Gauges, disks, every app by CPU or memory, one row per app and user |
+| **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings |
+| **Alerts** | Alerts and quits of the last 7 days |
+| **Settings** | Every rule and setting, checked before saving |
+| **Menu bar** | Whether the menu bar app runs, Start / Stop, start at login, spike-log's own use |
 
-**One app's history:** press **Enter** on an app in the Live table, in History's ranking tabs, or on
-a per-app spike. A full screen shows that app's CPU and memory for the last 1h / 6h / 24h / 3d / 7d
-(pick with the range selector), its averages and peaks with times, and every spike it was involved
-in. Esc goes back.
+| Key | Where | Does |
+|---|---|---|
+| **1**-**5** | Anywhere | Switch tab |
+| **q** | Anywhere | Quit the dashboard |
+| **s** | Live | Sort by CPU or memory |
+| **r** | Live | Hide or show the apps that run as root |
+| **Enter** | An app in Live, a History ranking, a per-app spike | Open that app's history: 1h to 7d, averages, peaks, its spikes |
+| **Esc** | An app's history | Go back |
+| **←** / **→**, with shift ×10 | History chart | Move the time cursor; Details shows the top apps then |
+| **k** | Live, an app's history | Kill-it: quit the app, after you confirm |
 
-In **History**, pick 1h / 24h / 7d, click the chart and use ←/→ (shift for ×10) to see the top
-apps at any recorded moment, or select a spike to see the apps at its peak. The ranking tabs list
-apps by peak/average CPU and memory over the range.
+Opening the dashboard never starts the menu bar app.
 
-The **Menu bar** tab explains what the menu bar app does, shows whether it is running, and has
-Start / Stop buttons and a "start at login" switch. Opening the dashboard never starts it by itself.
+## Quit an app
 
-The menu bar shows `C 23% M 61%`; its menu has disk space, top apps, recent alerts, pause alerts,
-open dashboard and edit config.
+1. Press **k** on the app, in the Live table or on its history screen.
+2. Check the processes listed and confirm; Cancel is the default.
+3. The app is asked to quit, as with ⌘Q, and may ask to save.
+4. Still running after 5 s: choose **Force Quit** to end it at once. Unsaved work is lost.
+
+Refused: desktop and system processes, spike-log itself, the terminal running the dashboard, and other
+users' processes. Every quit is listed in the Alerts tab. spike-log never quits anything on its own.
+
+## Menu bar
+
+The title shows `C 23% M 61%`. The menu has disk space, top apps, recent alerts, Pause alerts, Open
+dashboard, Edit config, spike-log's own use and Quit.
 
 ## Files
 
 | Path | Contents |
 |---|---|
 | `~/.config/spike-log/config.toml` | Settings (reloaded automatically by the agent) |
-| `~/Library/Application Support/spike-log/history.db` | SQLite history, pruned to 7 days |
+| `~/Library/Application Support/spike-log/history.db` (+ `-wal`, `-shm`) | SQLite history, pruned to 7 days |
+| `~/Library/Application Support/spike-log/daemon.lock` | Keeps the menu bar app to one copy; holds its PID |
 | `~/Library/Application Support/spike-log/guard.json` | When and why spike-log last stopped itself |
-| `~/Library/Logs/spike-log/` | Agent logs (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more) |
+| `~/Library/Logs/spike-log/` | `spike-log.log` (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more), launchd's `stdout.log` / `stderr.log`, `stall-threads.txt` after a stall |
+| `~/Library/LaunchAgents/com.spike-log.agent.plist` | Only while start at login is on |
+| `~/.local/bin/spike-log` | Link to the launcher, git checkout installs only |
+
+## Defaults
+
+Every value below can be changed in the dashboard's Settings tab or in `config.toml`.
+
+| Sampling | Default |
+|---|---|
+| Live sample: menu bar and alerts | every 5 s |
+| History row | every 30 s |
+| History kept | 7 days |
+| Top apps per history row | 5 by CPU, 5 by memory |
+| Per-app history records an app from | 0.5% CPU or 50 MB of memory |
+
+| Alert rule | Default |
+|---|---|
+| CPU total | > 85% for 30 s |
+| Memory used | > 90% for 30 s, or memory pressure critical |
+| Disk free, per volume | < 10%, at once, 1 h cooldown |
+| One app's CPU | > 80% for 2 min |
+| One app's memory | > 4 GB for 30 s |
+
+Cooldown, unless listed: 10 min.
 
 ## When spike-log uses too much itself
 
-spike-log watches its own use and steps back before it can slow your Mac down:
+| spike-log itself | It |
+|---|---|
+| Uses more than 5% CPU for a minute | Samples up to 8× less often until it is light again; the menu says so |
+| Still over 5% at 8× less often, over 200 MB of memory, or not responding for 5 minutes | Stops, notifies you and starts again |
+| Stops for the third time within an hour | Stays stopped: run `spike-log start` |
+| Has more than 5 alerts in a minute | Shows the rest as one "More alerts"; all stay in Recent alerts and the Alerts tab |
 
-- Above 5% CPU for a minute, it samples less often (up to 8×) until it is light again; the menu shows
-  "sampling N× less often" meanwhile.
-- If that is not enough, or its memory passes 200 MB, or it stops responding for 5 minutes, it stops
-  itself, tells you in a notification, and starts again.
-- After a third stop within an hour it stays stopped: start it again with `spike-log start`.
-- More than 5 alerts in a minute are shown as one "More alerts"; all of them stay in Recent alerts and
-  the Alerts tab.
+`spike-log status` and the Menu bar tab show the last stop for a week. After a stall,
+`stall-threads.txt` in the log folder shows where it hung.
 
-`spike-log status` and the dashboard's Menu bar tab show the last stop for a week; the log has the details,
-and `stall-threads.txt` in the log folder shows where it hung after a stall.
-
-If the history database can't be written (disk full, file deleted or damaged), alerts keep working.
-A deleted file is replaced and a damaged one is moved aside as `history.db.damaged-<time>`; either way
-history continues in a new file. The log says once when it stopped working and once when it works again.
+If the history database can't be written, alerts keep working. A deleted file is replaced, and a damaged
+one is moved aside as `history.db.damaged-<time>`.
 
 ## Versions
 
-The version is shown by `spike-log --version` and `spike-log status`, in the dashboard's header, and at the
-bottom of the menu bar menu. `spike-log status` and the dashboard's Menu bar tab also show the version the
-menu bar app is running, and say so when it is older than the installed one (after an upgrade it keeps
-running until it is restarted).
+`spike-log --version`, `spike-log status`, the dashboard's header and the bottom of the menu bar menu
+show the version. `spike-log status` and the Menu bar tab say when the running menu bar app is older than
+the installed one: restart it with `spike-log stop && spike-log start`.
 
 ## Install with Homebrew
 
@@ -84,10 +115,8 @@ brew trust --formula huulam29/spike-log/spike-log
 brew install spike-log
 ```
 
-Homebrew installs only from taps and formulae you trust; `brew trust --formula` trusts this one formula,
-not everything in the tap (D-044). On an older Homebrew that answers "Unknown command: trust", skip that
-line: it doesn't need it. Homebrew builds the formula from source, so it needs current Command Line
-Tools (Software Update, or `xcode-select --install`).
+- If Homebrew answers "Unknown command: trust", skip that line.
+- Needs current Command Line Tools: Software Update, or `xcode-select --install`.
 
 - Upgrade: `brew update && brew upgrade spike-log`, then `spike-log stop && spike-log start`.
 - Homebrew does not start the menu bar app: run `spike-log start`, and `spike-log install-agent` to
@@ -100,8 +129,7 @@ Tools (Software Update, or `xcode-select --install`).
 ./install.sh --no-agent # skip the agent
 ```
 
-Requires macOS and [uv](https://docs.astral.sh/uv/) (`brew install uv`). Use one method or the other,
-not both: each puts its own `spike-log` on your PATH.
+Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`). Use Homebrew or a git checkout, not both.
 
 ## Uninstall
 

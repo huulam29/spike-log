@@ -5,7 +5,7 @@ installed by `brew upgrade`). CI does both. Nobody pushes to `main` by hand.
 
 ## Version, after every merge
 
-CI job `version`.:
+CI job `version`:
 
 | The pull request... | Version after the merge |
 |---|---|
@@ -37,8 +37,7 @@ scripts/bump-version.sh minor
 
 ## One-time setup
 
-Done once per repository, by an admin: the repository's rules let only admins
-change any branch, so CI writes to `main` with its own deploy key, which the rules let through.
+Done once per repository, by an admin, so CI can write to `main` (D-039).
 
 ```bash
 scripts/setup-release-bot.sh
@@ -52,7 +51,7 @@ Until it has run, the `version` job fails with a message saying so; re-run it af
 
 [CHANGELOG.md](../../CHANGELOG.md) lists every version, newest at the top, each with its date and what was
 Added, Changed or Fixed. Every pull request records its changes under **Unreleased**; CI moves them into
-the version's section after the merge (below).
+the version's section after the merge.
 
 ## For agents
 
@@ -66,4 +65,4 @@ the version's section after the merge (below).
   `RELEASE_DEPLOY_KEY` secret or the rulesets, and don't re-run `scripts/setup-release-bot.sh` unless the
   owner asks.
 
-How CI does all of this, step by step: [ARCHITECTURE.md](../ARCHITECTURE.md) §3a.
+Why CI works this way: D-036 to D-039 in [DECISIONS.md](../DECISIONS.md).

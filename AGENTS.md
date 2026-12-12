@@ -22,6 +22,38 @@ new details at the right level, never in the README.
 Keep the README in the style of a pull request description: short phrases, no explanations. Anything
 longer goes in a guide, ARCHITECTURE.md or DECISIONS.md, and the README links to it.
 
+### Docs people read
+
+ARCHITECTURE.md, README.md, CHANGELOG.md and the guides are read by people: write and edit them with
+the `docs-for-people` skill, so each gives the overview and the details are cut. Here the details go:
+
+| Detail | Goes to |
+|---|---|
+| Why, alternatives, trade-offs | DECISIONS.md as a `D-` number, linked from the doc |
+| History, "asked and confirmed", "before, …" | Nowhere; git and CHANGELOG.md keep it |
+| Measurements | The pull request; README's Evidence for the headline ones |
+| Defaults, limits, settings, files on disk | docs/guides/usage.md |
+| CI, Homebrew, releases | docs/guides/development.md, docs/guides/releasing.md |
+
+Example, ARCHITECTURE.md. Before:
+
+> **Threads.** `Monitor.run()` does all sampling, alert evaluation and database work on one worker
+> thread; the AppKit main thread only redraws the title and fills the dropdown from `Monitor.latest`.
+> Before, everything ran on the main thread, so a slow `ps`, a busy database (a WAL checkpoint waits up
+> to 5 s for a dashboard that is mid-query) or a stuck volume froze the menu bar.
+
+After:
+
+> **Threads.** A worker thread samples, evaluates alerts and writes history; the main thread only draws
+> the menu bar (D-015).
+
+Example, CHANGELOG.md. Before: "A history database deleted or moved while spike-log runs is replaced by
+a new one at once; before, history went into the deleted file until the next restart." After: "A
+history database deleted or moved while spike-log runs is replaced at once."
+
+Pull request descriptions follow the same idea with the `pr-description` skill: a summary, with no
+limits, file names or `D-` numbers.
+
 ## Principles come first
 
 Read [docs/PRINCIPLES.md](docs/PRINCIPLES.md) before changing anything. They are not negotiable: never
@@ -35,8 +67,9 @@ other agents read the `SKILL.md` files directly. Use them for every change here:
 
 | Skill | Use it for |
 |---|---|
-| `pr-description` | Every pull request description |
+| `pr-description` | Every pull request description, written or reviewed: a high-level summary, details stay in the docs |
 | `code-without-comments` | All code: no comments, reasons go to DECISIONS.md (P5) |
+| `docs-for-people` | ARCHITECTURE.md, README.md, CHANGELOG.md and the guides ([Docs people read](#docs-people-read)) |
 | `changelog-entries` | The Unreleased entry every change needs (P8) |
 | `reliable-ui-tests` | Dashboard and async tests; flaky or CI-only failures |
 | `quiet-logging` | Any logging; nothing routine at INFO (`SPIKE_LOG_DEBUG=1` for more) |
@@ -60,7 +93,8 @@ in [docs/guides/development.md](docs/guides/development.md).
 
 - A branch and a pull request, merged with Squash and merge (P7); merge `main` in for conflicts.
 - Tests, a changelog entry and the docs the change affects, at the right level above (P8).
-- A pull request description from the `pr-description` skill.
+- A pull request description from the `pr-description` skill: what changed at a high level, with no
+  limits, file names or decision numbers, which the docs already hold.
 - Versions and releases are CI's and the owner's (P9): read
   [docs/guides/releasing.md](docs/guides/releasing.md#for-agents) before touching a version, the
   formula, the `release` label or anything of the release bot's.

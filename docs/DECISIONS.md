@@ -157,6 +157,7 @@ The daemon holds an exclusive `flock` on `daemon.lock` for its whole life, so th
 `with` and never closed by the code. It is opened in append mode so a second daemon doesn't truncate the
 file the first one holds. Taking the lock is retried briefly: `spike-log status` and the dashboard probe it by
 taking it for an instant, and a daemon starting at that moment must not conclude it is a second copy.
+A second copy exits with status 0, so launchd doesn't keep restarting it.
 
 ### D-020: The running version is written down
 The daemon writes its version to `daemon.version`. After an upgrade the old version keeps running until
@@ -206,8 +207,9 @@ rows, compacts the file and truncates the write-ahead log; `VACUUM` can fail whi
 lock, in which case the rows are still deleted and compaction is retried next time.
 
 ### D-027: What per-app history holds
-Each history tick stores every app at or above either recording limit, plus the top lists so those are
-always complete. An app's series has a zero at every tick where it wasn't recorded (idle or not running).
+A history row sums up the live samples in its window (average CPU; peak memory, swap and pressure; per
+app, average CPU and peak memory), so a burst between two rows is not lost. Each history tick stores every app at or above either
+recording limit, plus the top lists so those are always complete. An app's series has a zero at every tick where it wasn't recorded (idle or not running).
 
 ## Configuration
 
@@ -278,7 +280,7 @@ macOS-only packages don't matter.
 ### D-038: When CI jobs run and wait
 Pull request runs are cancelled by a newer push; runs on main never are, since one may be releasing. The
 Homebrew check runs on pull requests that change packaging files, before every release, weekly and by hand,
-never for a plain merge (ARCHITECTURE.md §3a). `version` runs one at a time (group `main-version`); a waiting
+never for a plain merge. `version` runs one at a time (group `main-version`); a waiting
 run GitHub cancels loses nothing because the next covers every merge since the bot's last commit. The
 release job has no group, so a release can't be dropped that way.
 
