@@ -13,13 +13,13 @@ Always-on code is paid for continuously. Measure it; don't estimate it.
    or RSS) over a fixed window, for example 60 s, after start-up has settled.
 2. Make the change and measure the same way, on the same machine, with the same load.
 3. If the work per tick is the point, time one tick too (for example milliseconds per sample).
-4. Put both sets of numbers in the pull request's testing metrics: "Menu bar app: 0.5% -> 0.3% CPU".
+4. Put both sets of numbers in the pull request's testing metrics: "Background worker: 0.5% -> 0.3% CPU".
 
 ## How to measure
 
 - CPU over a window: total CPU time at start and end (`ps -o time=`, `psutil.Process().cpu_times()`),
   divided by the wall time. A single `%cpu` snapshot is a decaying average and misleads.
-- Memory: the footprint the OS reports (on macOS, the figure Activity Monitor shows), not virtual size;
+- Memory: the footprint the OS reports (what its activity monitor shows), not virtual size;
   expect it to fluctuate as idle pages are compressed.
 - Exclude start-up from steady-state numbers, but say what start-up costs if it is large.
 
