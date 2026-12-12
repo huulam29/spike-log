@@ -11,6 +11,8 @@ patch version, unless the pull request chose one with `scripts/bump-version.sh`)
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-12
+
 ### Added
 
 - **spike-log guards itself.** Above 5% CPU for a minute it samples less often until it is light again;
@@ -197,7 +199,8 @@ patch version, unless the pull request chose one with `scripts/bump-version.sh`)
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/huulam29/spike-log/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/huulam29/spike-log/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/huulam29/spike-log/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/huulam29/spike-log/compare/v0.3.0...v0.3.1
