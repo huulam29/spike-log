@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-12
+
+### Changed
+
+- Docs examples move out of AGENTS.md (#18)
+
 ## [0.3.5] - 2026-12-12
 
 ### Changed
@@ -197,7 +203,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/huulam29/spike-log/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/huulam29/spike-log/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/huulam29/spike-log/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/huulam29/spike-log/compare/v0.3.2...v0.3.3
