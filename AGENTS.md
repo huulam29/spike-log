@@ -35,7 +35,7 @@ other agents read the `SKILL.md` files directly. Use them for every change here:
 
 | Skill | Use it for |
 |---|---|
-| `pr-description` | Every pull request description |
+| `pr-description` | Every pull request description, written or reviewed: a high-level summary, details stay in the docs |
 | `code-without-comments` | All code: no comments, reasons go to DECISIONS.md (P5) |
 | `changelog-entries` | The Unreleased entry every change needs (P8) |
 | `reliable-ui-tests` | Dashboard and async tests; flaky or CI-only failures |
@@ -60,7 +60,8 @@ in [docs/guides/development.md](docs/guides/development.md).
 
 - A branch and a pull request, merged with Squash and merge (P7); merge `main` in for conflicts.
 - Tests, a changelog entry and the docs the change affects, at the right level above (P8).
-- A pull request description from the `pr-description` skill.
+- A pull request description from the `pr-description` skill: what changed at a high level, with no
+  limits, file names or decision numbers, which the docs already hold.
 - Versions and releases are CI's and the owner's (P9): read
   [docs/guides/releasing.md](docs/guides/releasing.md#for-agents) before touching a version, the
   formula, the `release` label or anything of the release bot's.
