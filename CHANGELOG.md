@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-12
+
+### Changed
+
+- Docs for people stay an overview; ARCHITECTURE.md rewritten (#17)
+
 ## [0.3.4] - 2026-12-12
 
 ### Added
@@ -191,7 +197,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/huulam29/spike-log/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/huulam29/spike-log/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/huulam29/spike-log/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/huulam29/spike-log/compare/v0.3.1...v0.3.2
