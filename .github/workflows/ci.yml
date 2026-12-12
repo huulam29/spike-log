@@ -105,7 +105,7 @@ jobs:
   formula:
     name: Homebrew formula
     needs: [changes, version]
-    if: ${{ !cancelled() && (needs.changes.outputs.packaging == 'true' || needs.version.outputs.release == 'true') }}  # see ARCHITECTURE.md §3a
+    if: ${{ !cancelled() && (needs.changes.outputs.packaging == 'true' || needs.version.outputs.release == 'true') }}  # D-038
     runs-on: macos-15  # D-037
     timeout-minutes: 30
     env:

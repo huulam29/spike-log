@@ -46,9 +46,34 @@ open dashboard and edit config.
 | Path | Contents |
 |---|---|
 | `~/.config/spike-log/config.toml` | Settings (reloaded automatically by the agent) |
-| `~/Library/Application Support/spike-log/history.db` | SQLite history, pruned to 7 days |
+| `~/Library/Application Support/spike-log/history.db` (+ `-wal`, `-shm`) | SQLite history, pruned to 7 days |
+| `~/Library/Application Support/spike-log/daemon.lock` | Keeps the menu bar app to one copy; holds its PID |
 | `~/Library/Application Support/spike-log/guard.json` | When and why spike-log last stopped itself |
-| `~/Library/Logs/spike-log/` | Agent logs (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more) |
+| `~/Library/Logs/spike-log/` | `spike-log.log` (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more), launchd's `stdout.log` / `stderr.log`, `stall-threads.txt` after a stall |
+| `~/Library/LaunchAgents/com.spike-log.agent.plist` | Only while start at login is on |
+| `~/.local/bin/spike-log` | Link to the launcher, git checkout installs only |
+
+## Defaults
+
+Every value below can be changed in the dashboard's Settings tab or in `config.toml`.
+
+| Sampling | Default |
+|---|---|
+| Live sample: menu bar and alerts | every 5 s |
+| History row | every 30 s |
+| History kept | 7 days |
+| Top apps per history row | 5 by CPU, 5 by memory |
+| Per-app history records an app from | 0.5% CPU or 50 MB of memory |
+
+| Alert rule | Default |
+|---|---|
+| CPU total | > 85% for 30 s |
+| Memory used | > 90% for 30 s, or memory pressure critical |
+| Disk free, per volume | < 10%, at once, 1 h cooldown |
+| One app's CPU | > 80% for 2 min |
+| One app's memory | > 4 GB for 30 s |
+
+Cooldown, unless listed: 10 min.
 
 ## When spike-log uses too much itself
 

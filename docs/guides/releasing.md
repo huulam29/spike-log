@@ -66,4 +66,4 @@ the version's section after the merge (below).
   `RELEASE_DEPLOY_KEY` secret or the rulesets, and don't re-run `scripts/setup-release-bot.sh` unless the
   owner asks.
 
-How CI does all of this, step by step: [ARCHITECTURE.md](../ARCHITECTURE.md) §3a.
+Why CI works this way: D-036 to D-039 in [DECISIONS.md](../DECISIONS.md).
