@@ -14,7 +14,7 @@ new details at the right level, never in the README.
 | 2 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How spike-log is built and fits together | The design changes |
 | 3 | [docs/DECISIONS.md](docs/DECISIONS.md) | Why: numbered decisions the code cites (`# D-014`) | A change makes or replaces a decision |
 | Guide | [docs/guides/usage.md](docs/guides/usage.md) | Every command, key, file; install and uninstall details | Behaviour users see changes |
-| Guide | [docs/guides/development.md](docs/guides/development.md) | Setup, tests, lint, CI | The way we build or check changes |
+| Guide | [docs/guides/development.md](docs/guides/development.md) | Setup, tests, lint, CI, writing docs | The way we build or check changes |
 | Guide | [docs/guides/releasing.md](docs/guides/releasing.md) | Versions, releases, the release bot | The release process changes |
 | Top | [README.md](README.md) | What and why, features, evidence, install, a short command table | Only for a new feature, a new measurement or a new install step: one short line |
 | Top | [CHANGELOG.md](CHANGELOG.md) | Changes per version, for users | Every change (skill `changelog-entries`) |
@@ -35,24 +35,7 @@ the `docs-for-people` skill, so each gives the overview and the details are cut.
 | Defaults, limits, settings, files on disk | docs/guides/usage.md |
 | CI, Homebrew, releases | docs/guides/development.md, docs/guides/releasing.md |
 
-Example, ARCHITECTURE.md. Before:
-
-> **Threads.** `Monitor.run()` does all sampling, alert evaluation and database work on one worker
-> thread; the AppKit main thread only redraws the title and fills the dropdown from `Monitor.latest`.
-> Before, everything ran on the main thread, so a slow `ps`, a busy database (a WAL checkpoint waits up
-> to 5 s for a dashboard that is mid-query) or a stuck volume froze the menu bar.
-
-After:
-
-> **Threads.** A worker thread samples, evaluates alerts and writes history; the main thread only draws
-> the menu bar (D-015).
-
-Example, CHANGELOG.md. Before: "A history database deleted or moved while spike-log runs is replaced by
-a new one at once; before, history went into the deleted file until the next restart." After: "A
-history database deleted or moved while spike-log runs is replaced at once."
-
-Pull request descriptions follow the same idea with the `pr-description` skill: a summary, with no
-limits, file names or `D-` numbers.
+Before/after examples from this project: [development.md](docs/guides/development.md#writing-docs).
 
 ## Principles come first
 

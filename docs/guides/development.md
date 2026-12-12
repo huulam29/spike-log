@@ -55,6 +55,27 @@ check), shellcheck and a dependency audit. A pull request fails on any test fail
 - A red check that says "not acquired by Runner" or "higher priority waiting request" is a runner
   problem: re-run it.
 
+## Writing docs
+
+ARCHITECTURE.md, README.md, CHANGELOG.md and the guides give the overview; the details go where
+[AGENTS.md](../../AGENTS.md#docs-people-read) says. Two examples:
+
+ARCHITECTURE.md, before:
+
+> **Threads.** `Monitor.run()` does all sampling, alert evaluation and database work on one worker
+> thread; the AppKit main thread only redraws the title and fills the dropdown from `Monitor.latest`.
+> Before, everything ran on the main thread, so a slow `ps`, a busy database (a WAL checkpoint waits up
+> to 5 s for a dashboard that is mid-query) or a stuck volume froze the menu bar.
+
+After:
+
+> **Threads.** A worker thread samples, evaluates alerts and writes history; the main thread only draws
+> the menu bar (D-015).
+
+CHANGELOG.md, before: "A history database deleted or moved while spike-log runs is replaced by
+a new one at once; before, history went into the deleted file until the next restart." After: "A
+history database deleted or moved while spike-log runs is replaced at once."
+
 ## Where things are written down
 
 See [AGENTS.md](../../AGENTS.md#documents): it maps each kind of detail to its document.
