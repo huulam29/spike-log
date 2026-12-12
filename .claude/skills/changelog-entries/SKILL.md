@@ -11,8 +11,8 @@ each version a dated section, changes grouped under **Added**, **Changed**, **De
 
 - Add entries under `## [Unreleased]`, in the right group; create the group heading if it is missing.
 - Write for users: what changed and why it matters to them, not which files or functions changed.
-  "Alert cards have an × close button at the top right, as macOS banners do." not "Add _close_button
-  to cards.py".
+  "The filter bar has a Clear all button that removes every filter at once." not "Add clear_all() to
+  filters.py".
 - One entry per user-visible change, one line where possible; a short bold lead is fine for big ones.
 - Say what is different now, not its cause or what it was before: "Exports work for files over
   2 GB." not "Exports no longer fail on files over 2 GB; before, the writer stored offsets in 32 bits."

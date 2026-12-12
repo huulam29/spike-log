@@ -53,20 +53,20 @@ original: it removes detail, it doesn't add it.
 
 ```markdown
 ## Why
-Alert cards had no close button, unlike macOS banners. Users expect the familiar ×.
+Search filters could only be removed one at a time. Users with many filters asked for a single reset.
 
 ## What changes
-- Add an × close button at each card's top right
-- Move the time left of it
+- Add a "Clear all" button to the filter bar
+- Show it only while a filter is set
 
 ## Result
-- × closes the card, like Dismiss
-- Dismiss and Open dashboard unchanged
+- One click removes every filter
+- Removing a single filter unchanged
 
 ## Testing metrics
 - Tests: 123 passed (1 new)
 - Lint: clean
-- Real card rendered and checked
+- Real page rendered and checked
 ```
 
 Keep any attribution line the environment requires at the end.
