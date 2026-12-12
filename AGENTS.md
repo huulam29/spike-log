@@ -6,9 +6,7 @@ dashboard and a SQLite history. macOS only; the main development Mac is Apple Si
 ## Documents
 
 The README is brief on purpose. Details live in levels below it; read the level you need, and write
-new details at the right level, never in the README. Files people read (ARCHITECTURE.md, the guides,
-README.md, CHANGELOG.md) give the overview; reasons and detail go to DECISIONS.md (skill
-`docs-for-people`).
+new details at the right level, never in the README.
 
 | Level | Document | Holds | Update it when |
 |---|---|---|---|
@@ -23,6 +21,38 @@ README.md, CHANGELOG.md) give the overview; reasons and detail go to DECISIONS.m
 
 Keep the README in the style of a pull request description: short phrases, no explanations. Anything
 longer goes in a guide, ARCHITECTURE.md or DECISIONS.md, and the README links to it.
+
+### Docs people read
+
+ARCHITECTURE.md, README.md, CHANGELOG.md and the guides are read by people: write and edit them with
+the `docs-for-people` skill, so each gives the overview and the details are cut. Here the details go:
+
+| Detail | Goes to |
+|---|---|
+| Why, alternatives, trade-offs | DECISIONS.md as a `D-` number, linked from the doc |
+| History, "asked and confirmed", "before, …" | Nowhere; git and CHANGELOG.md keep it |
+| Measurements | The pull request; README's Evidence for the headline ones |
+| Defaults, limits, settings, files on disk | docs/guides/usage.md |
+| CI, Homebrew, releases | docs/guides/development.md, docs/guides/releasing.md |
+
+Example, ARCHITECTURE.md. Before:
+
+> **Threads.** `Monitor.run()` does all sampling, alert evaluation and database work on one worker
+> thread; the AppKit main thread only redraws the title and fills the dropdown from `Monitor.latest`.
+> Before, everything ran on the main thread, so a slow `ps`, a busy database (a WAL checkpoint waits up
+> to 5 s for a dashboard that is mid-query) or a stuck volume froze the menu bar.
+
+After:
+
+> **Threads.** A worker thread samples, evaluates alerts and writes history; the main thread only draws
+> the menu bar (D-015).
+
+Example, CHANGELOG.md. Before: "A history database deleted or moved while spike-log runs is replaced by
+a new one at once; before, history went into the deleted file until the next restart." After: "A
+history database deleted or moved while spike-log runs is replaced at once."
+
+Pull request descriptions follow the same idea with the `pr-description` skill: a summary, with no
+limits, file names or `D-` numbers.
 
 ## Principles come first
 
@@ -39,7 +69,7 @@ other agents read the `SKILL.md` files directly. Use them for every change here:
 |---|---|
 | `pr-description` | Every pull request description, written or reviewed: a high-level summary, details stay in the docs |
 | `code-without-comments` | All code: no comments, reasons go to DECISIONS.md (P5) |
-| `docs-for-people` | ARCHITECTURE.md, CHANGELOG.md, README.md and the guides: an overview, details cut or moved to DECISIONS.md |
+| `docs-for-people` | ARCHITECTURE.md, README.md, CHANGELOG.md and the guides ([Docs people read](#docs-people-read)) |
 | `changelog-entries` | The Unreleased entry every change needs (P8) |
 | `reliable-ui-tests` | Dashboard and async tests; flaky or CI-only failures |
 | `quiet-logging` | Any logging; nothing routine at INFO (`SPIKE_LOG_DEBUG=1` for more) |

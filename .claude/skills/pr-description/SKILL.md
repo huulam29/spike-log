@@ -20,15 +20,15 @@ Use exactly these sections, in this order:
 
 Each bullet is a short phrase with no explanation: "Add a comment check to lint and CI", "Tests: 120
 passed". No explanatory parentheticals, no "so that ...", no reasoning; a count "(1 new)" or a
-before value "(was 1.3 MB/day)" is fine.
+before value "(was 40 s)" is fine.
 
 ## What stays out
 
 The docs carry these, so the description leaves them out:
 
-- Limits, thresholds and settings: "Guards its own CPU and memory", not "Samples 8× less often above
-  5% CPU; stops above 200 MB"
-- File, function, setting and decision names: no `guard.json`, no "D-047"
+- Limits, thresholds and settings: "Retry failed uploads", not "Retry uploads 3 times, 2 s apart,
+  after a 503"
+- File, function, setting and decision record names
 - Edge cases, special modes and how each part works
 - Lists of every user-visible detail: one bullet covers a feature
 
@@ -40,7 +40,7 @@ Numbers belong in Testing metrics, and in Result only as a short before/after.
 - Every bullet is true of the diff, and no major change is missing
 - Every number in Testing metrics was measured in this work, not estimated; two different numbers are
   never called "same"
-- A check that could not run has its own bullet ("CPU trip: not run"), not silence
+- A check that could not run has its own bullet ("Load test: not run"), not silence
 
 ## Reviewing a description
 

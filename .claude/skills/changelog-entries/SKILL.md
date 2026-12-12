@@ -14,9 +14,8 @@ each version a dated section, changes grouped under **Added**, **Changed**, **De
   "Alert cards have an × close button at the top right, as macOS banners do." not "Add _close_button
   to cards.py".
 - One entry per user-visible change, one line where possible; a short bold lead is fine for big ones.
-- Say what is different now, not its cause or what it was before: "History survives a deleted
-  database file." not "...; before, history went into the deleted file until the next restart." The
-  `docs-for-people` skill has the full rule.
+- Say what is different now, not its cause or what it was before: "Exports work for files over
+  2 GB." not "Exports no longer fail on files over 2 GB; before, the writer stored offsets in 32 bits."
 - Don't create version sections or change version headings yourself when the project's release
   tooling or CI does that. Old version sections describe their releases: leave their wording alone.
 - When two branches both add entries, keep both when resolving the conflict, each in its group.
