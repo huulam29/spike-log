@@ -6,7 +6,9 @@ dashboard and a SQLite history. macOS only; the main development Mac is Apple Si
 ## Documents
 
 The README is brief on purpose. Details live in levels below it; read the level you need, and write
-new details at the right level, never in the README.
+new details at the right level, never in the README. Files people read (ARCHITECTURE.md, the guides,
+README.md, CHANGELOG.md) give the overview; reasons and detail go to DECISIONS.md (skill
+`docs-for-people`).
 
 | Level | Document | Holds | Update it when |
 |---|---|---|---|
@@ -37,6 +39,7 @@ other agents read the `SKILL.md` files directly. Use them for every change here:
 |---|---|
 | `pr-description` | Every pull request description, written or reviewed: a high-level summary, details stay in the docs |
 | `code-without-comments` | All code: no comments, reasons go to DECISIONS.md (P5) |
+| `docs-for-people` | ARCHITECTURE.md, CHANGELOG.md, README.md and the guides: an overview, details cut or moved to DECISIONS.md |
 | `changelog-entries` | The Unreleased entry every change needs (P8) |
 | `reliable-ui-tests` | Dashboard and async tests; flaky or CI-only failures |
 | `quiet-logging` | Any logging; nothing routine at INFO (`SPIKE_LOG_DEBUG=1` for more) |
