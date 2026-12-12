@@ -4,10 +4,8 @@ All notable changes to spike-log are recorded here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-Add entries under **Unreleased** as you make changes, grouped as Added, Changed, Deprecated, Removed,
-Fixed or Security. After each merge, CI moves Unreleased into the next version's section (the next
-patch version, unless the pull request chose one with `scripts/bump-version.sh`). Versions are released
-(tag, GitHub release, Homebrew) only when asked; see docs/guides/releasing.md.
+Add entries under **Unreleased**; CI moves them into the next version's section after the merge.
+Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
