@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 import time
 
 from . import config as config_mod
 from . import control, guard, paths
+
+DAMAGED_HINT = "the menu bar app sets it aside and starts a new one while it runs"
 
 
 def _run(result: tuple[bool, str]) -> int:
@@ -37,6 +40,10 @@ def status() -> int:
         from .store import Store
 
         db = Store(readonly=True)
+        if db.damaged:
+            db.close()
+            print(f"Records:  can't be read, the file is damaged ({DAMAGED_HINT})")
+            return 0
         latest = db.latest_sample_ts()
         n = db.db.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
         db.close()
@@ -46,10 +53,16 @@ def status() -> int:
 
 
 def cleanup() -> int:
-    from .store import Store
+    from .store import Store, is_damaged
 
     cfg = config_mod.load()
-    st = Store()
+    try:
+        st = Store()
+    except sqlite3.DatabaseError as exc:
+        if not is_damaged(exc):
+            raise
+        print(f"History can't be cleaned up: {paths.db_file()} is damaged ({DAMAGED_HINT}).", file=sys.stderr)
+        return 1
     res = st.cleanup(cfg.sampling.retention_days)
     st.close()
     print(f"Removed history older than {cfg.sampling.retention_days} days. "

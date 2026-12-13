@@ -77,11 +77,12 @@ class Store:
     def __init__(self, path: Path | None = None, readonly: bool = False, owner: bool = False,
                  recover: bool = False):
         self.path = path or paths.db_file()
+        self.damaged: str | None = None
         if readonly:
             if not self.path.exists():
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 Store(self.path).close()
-            self.db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, check_same_thread=False)
+            self._open_ro()
         else:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -111,6 +112,19 @@ class Store:
     def replaced(self) -> bool:
         """True if the file was deleted, moved or replaced since it was opened (D-048)."""
         return self._file_identity() != self._identity
+
+    def _open_ro(self) -> None:
+        """A damaged file reads as empty history; only the daemon replaces it (D-025, D-049)."""
+        self.db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, check_same_thread=False)
+        try:
+            self.db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
+        except sqlite3.DatabaseError as exc:
+            if not is_damaged(exc):
+                raise
+            self.db.close()
+            self.damaged = str(exc)
+            self.db = sqlite3.connect(":memory:", check_same_thread=False)
+            self.db.executescript(SCHEMA)
 
     def _open_rw(self, check: bool) -> None:
         self.db = sqlite3.connect(self.path, check_same_thread=False)

@@ -475,3 +475,17 @@ async def test_live_table_shows_owner_and_hides_root(tmp_path):
         assert "root hidden" in str(table.border_title)
         await pilot.press("r")
         await _until(pilot, lambda: table.row_count == 3)
+
+
+async def test_dashboard_opens_on_a_damaged_history_file():
+    from spike_log import paths
+
+    paths.db_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.db_file().write_bytes(b"not a database" * 1000)
+    app = SpikeLogApp()
+    async with app.run_test(size=(160, 50)) as pilot:
+        await _until(pilot, lambda: any("damaged" in str(n.message) for n in app._notifications))
+        for key in "2345":
+            await pilot.press(key)
+            await pilot.pause()
+        assert app.query_one("#alerts-table").row_count == 0

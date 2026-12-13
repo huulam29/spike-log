@@ -436,3 +436,11 @@ as the file's and keeps sampling and alerting (D-014):
   to open the file again every 30 s.
 
 A dashboard keeps reading the file it opened; after a replacement it shows the new history once reopened.
+
+### D-049: Readers show a damaged history file as empty
+The dashboard, `spike-log status` and `spike-log cleanup` crashed with a traceback on a damaged history
+file whenever the menu bar app was not running to replace it, so the dashboard could not open at all.
+A read-only store checks the file once when it opens (one read of `sqlite_master`); if SQLite reports it
+damaged, it reads from an empty in-memory history instead and says so. Readers still never move the file
+(D-025): the daemon does, at its next start or within three failed writes (D-048). `cleanup` writes, so it
+stops with a one-line message. Damage that a first read can't see still fails later, as before.

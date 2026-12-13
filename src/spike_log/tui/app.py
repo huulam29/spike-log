@@ -45,6 +45,12 @@ class SpikeLogApp(App):
                 yield MenuBarView(self.store)
         yield Footer()
 
+    def on_mount(self) -> None:
+        if self.store.damaged:
+            self.notify(f"History can't be read: {self.store.path} is damaged. The menu bar app sets it aside "
+                        "and starts a new one while it runs; reopen the dashboard to see it.",
+                        title="History", severity="warning", timeout=30)
+
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         for child in event.pane.children:
             shown = getattr(child, "on_shown", None)

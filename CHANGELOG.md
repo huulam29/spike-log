@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Fixed
+
+- The dashboard opens when the history file is damaged, showing empty history and a notice;
+  `spike-log status` and `spike-log cleanup` say the file is damaged instead of crashing.
+
 ## [0.3.6] - 2026-12-12
 
 ### Changed
