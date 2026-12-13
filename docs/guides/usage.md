@@ -99,7 +99,8 @@ Cooldown, unless listed: 10 min.
 `stall-threads.txt` in the log folder shows where it hung.
 
 If the history database can't be written, alerts keep working. A deleted file is replaced, and a damaged
-one is moved aside as `history.db.damaged-<time>`.
+one is moved aside as `history.db.damaged-<time>`. Until the menu bar app has done that, the dashboard
+shows empty history with a notice, and `status` and `cleanup` say the file is damaged.
 
 ## Versions
 

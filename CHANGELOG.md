@@ -9,6 +9,13 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Fixed
+
+- The dashboard opens when the history file is damaged, showing empty history and a notice;
+  `spike-log status` and `spike-log cleanup` say the file is damaged instead of crashing.
+
 ## [0.3.6] - 2026-12-12
 
 ### Changed
@@ -203,7 +210,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/huulam29/spike-log/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/huulam29/spike-log/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/huulam29/spike-log/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/huulam29/spike-log/compare/v0.3.3...v0.3.4

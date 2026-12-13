@@ -141,3 +141,19 @@ def test_damage_is_told_apart_from_a_full_disk():
     full = sqlite3.OperationalError("database or disk is full")
     full.sqlite_errorname = "SQLITE_FULL"
     assert is_damaged(corrupt) and not is_damaged(full) and not is_damaged(OSError("x"))
+
+
+def test_a_damaged_database_reads_as_empty_history_without_being_moved(tmp_path):
+    p = tmp_path / "h.db"
+    p.write_bytes(b"not a database" * 1000)
+    ro = Store(p, readonly=True)
+    assert ro.damaged
+    assert ro.samples(0) == [] and ro.alerts(0) == [] and ro.spikes(0) == []
+    assert ro.latest_sample_ts() is None
+    ro.close()
+    assert p.read_bytes().startswith(b"not a database")
+    assert not list(tmp_path.glob("h.db.damaged-*"))
+    assert Store(p, readonly=True).damaged
+    good = tmp_path / "g.db"
+    Store(good).close()
+    assert Store(good, readonly=True).damaged is None
