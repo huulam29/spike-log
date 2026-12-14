@@ -100,7 +100,7 @@ def plan(app: str) -> Plan:
     """The processes that make up `app` right now, and whether it may be quit."""
     result = Plan(app)
     if app == SELF_APP:
-        result.refusal = "spike-log does not quit itself. Use the Menu bar tab to stop the menu bar app."
+        result.refusal = "spike-log does not quit itself. Use the Stat Collector tab to stop the Stat Collector."
         return result
     if app in OTHER_APPS:
         result.refusal = "This row is CPU time no single process accounts for; there is nothing to quit."

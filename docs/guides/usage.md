@@ -7,8 +7,8 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | Command | What it does |
 |---|---|
 | `spike-log` | Open the dashboard |
-| `spike-log start` / `stop` | Start or stop the menu bar app |
-| `spike-log status` | Version, whether the menu bar app runs, start at login, the last self-stop, file locations |
+| `spike-log start` / `stop` | Start or stop the Stat Collector |
+| `spike-log status` | Version, whether the Stat Collector runs, start at login, the last self-stop, file locations |
 | `spike-log daemon` | Run the collector + menu bar in the foreground (`--headless` for no menu bar) |
 | `spike-log install-agent` / `uninstall-agent` | Turn start at login on / off |
 | `spike-log config` | Print the config file path |
@@ -22,7 +22,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings |
 | **Alerts** | Alerts and quits of the last 7 days |
 | **Settings** | Every rule and setting, checked before saving |
-| **Menu bar** | Whether the menu bar app runs, Start / Stop, start at login, spike-log's own use |
+| **Stat Collector** | Whether the Stat Collector runs, Start / Stop, start at login, spike-log's own use |
 
 | Key | Where | Does |
 |---|---|---|
@@ -35,7 +35,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **←** / **→**, with shift ×10 | History chart | Move the time cursor; Details shows the top apps then |
 | **k** | Live, an app's history | Kill-it: quit the app, after you confirm |
 
-Opening the dashboard never starts the menu bar app.
+Opening the dashboard never starts the Stat Collector.
 
 ## Quit an app
 
@@ -58,7 +58,7 @@ dashboard, Edit config, spike-log's own use and Quit.
 |---|---|
 | `~/.config/spike-log/config.toml` | Settings (reloaded automatically by the agent) |
 | `~/Library/Application Support/spike-log/history.db` (+ `-wal`, `-shm`) | SQLite history, pruned to 7 days |
-| `~/Library/Application Support/spike-log/daemon.lock` | Keeps the menu bar app to one copy; holds its PID |
+| `~/Library/Application Support/spike-log/daemon.lock` | Keeps the Stat Collector to one copy; holds its PID |
 | `~/Library/Application Support/spike-log/guard.json` | When and why spike-log last stopped itself |
 | `~/Library/Logs/spike-log/` | `spike-log.log` (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more), launchd's `stdout.log` / `stderr.log`, `stall-threads.txt` after a stall |
 | `~/Library/LaunchAgents/com.spike-log.agent.plist` | Only while start at login is on |
@@ -99,17 +99,17 @@ Cooldown, unless listed: 10 min.
 | Stops for the third time within an hour | Stays stopped: run `spike-log start` |
 | Has more than 5 alerts in a minute | Shows the rest as one "More alerts"; all stay in Recent alerts and the Alerts tab |
 
-`spike-log status` and the Menu bar tab show the last stop for a week. After a stall,
+`spike-log status` and the Stat Collector tab show the last stop for a week. After a stall,
 `stall-threads.txt` in the log folder shows where it hung.
 
 If the history database can't be written, alerts keep working. A deleted file is replaced, and a damaged
-one is moved aside as `history.db.damaged-<time>`. Until the menu bar app has done that, the dashboard
+one is moved aside as `history.db.damaged-<time>`. Until the Stat Collector has done that, the dashboard
 shows empty history with a notice, and `status` and `cleanup` say the file is damaged.
 
 ## Versions
 
 `spike-log --version`, `spike-log status`, the dashboard's header and the bottom of the menu bar menu
-show the version. `spike-log status` and the Menu bar tab say when the running menu bar app is older than
+show the version. `spike-log status` and the Stat Collector tab say when the running Stat Collector is older than
 the installed one: restart it with `spike-log stop && spike-log start`.
 
 ## Install with Homebrew
@@ -122,7 +122,7 @@ brew install huulam29/spike-log/spike-log
 - Needs current Command Line Tools: Software Update, or `xcode-select --install`.
 
 - Upgrade: `brew update && brew upgrade spike-log`, then `spike-log stop && spike-log start`.
-- Homebrew does not start the menu bar app: run `spike-log start`, and `spike-log install-agent` to
+- Homebrew does not start the Stat Collector: run `spike-log start`, and `spike-log install-agent` to
   start it at login.
 
 ## Install from a git checkout

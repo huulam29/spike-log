@@ -18,3 +18,8 @@ def test_cleanup_reports_a_damaged_history_file_without_a_traceback(capsys):
     err = capsys.readouterr().err
     assert "damaged" in err and "Traceback" not in err
     assert paths.db_file().read_bytes().startswith(b"not a database")
+
+
+def test_status_names_the_stat_collector(capsys):
+    assert cli.status() == 0
+    assert "Stat Collector: stopped" in capsys.readouterr().out

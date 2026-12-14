@@ -151,7 +151,7 @@ class HistoryView(Vertical):
         self._load_self(since)
 
     def _load_self(self, since: float) -> None:
-        """spike-log's own CPU and memory, recorded by the menu bar app with every history row."""
+        """spike-log's own CPU and memory, recorded by the Stat Collector with every history row."""
         rows = self.store.self_series(since)
         summary = self.query_one("#self-summary", Static)
         chart = self.query_one("#self-chart", PlotextPlot)
@@ -160,21 +160,21 @@ class HistoryView(Vertical):
         plt.clear_figure()
         if not rows:
             summary.update("No records of spike-log's own usage in this range yet. They are written by the "
-                           "menu bar app every history interval.")
+                           "Stat Collector every history interval.")
             chart.refresh()
             return
         st = self.store.self_summary(since)
         summary.update(
-            f"[b]Menu bar app[/]  average {st.avg_cpu:.2f}% CPU, peak [b]{st.peak_cpu:.2f}%[/] at "
+            f"[b]Stat Collector[/]  average {st.avg_cpu:.2f}% CPU, peak [b]{st.peak_cpu:.2f}%[/] at "
             f"{fmt_ts(st.peak_cpu_ts)}, peak memory [b]{fmt_bytes(st.peak_rss)}[/] at {fmt_ts(st.peak_rss_ts)}\n"
             f"[b]All spike-log processes[/] (including an open dashboard)  peak {st.peak_total_cpu:.1f}% CPU    "
             f"[dim]{st.rows} records; CPU is % of one core[/]"
         )
         pts = _bucket_max(rows, MAX_POINTS, ("cpu", "total_cpu", "rss"))
         xs = [p[0] for p in pts]
-        plt.plot(xs, [p[1] for p in pts], label="Menu bar app CPU %", color="cyan")
+        plt.plot(xs, [p[1] for p in pts], label="Stat Collector CPU %", color="cyan")
         plt.plot(xs, [p[2] for p in pts], label="All spike-log CPU %", color="gray")
-        plt.plot(xs, [p[3] / 1024**2 for p in pts], label="Menu bar app memory MB", color="magenta", yside="right")
+        plt.plot(xs, [p[3] / 1024**2 for p in pts], label="Stat Collector memory MB", color="magenta", yside="right")
         fmt = "%H:%M" if self.range <= 86400 else "%a %H:%M"
         ticks = [xs[0] + (xs[-1] - xs[0]) * i / 5 for i in range(6)] if len(xs) > 1 else xs
         plt.xticks(ticks, [time.strftime(fmt, time.localtime(t)) for t in ticks])  # D-032
@@ -185,11 +185,11 @@ class HistoryView(Vertical):
         status = self.query_one("#hist-status", Static)
         latest = self.store.latest_sample_ts()
         if latest is None:
-            status.update("[yellow]No history yet.[/] History is recorded by the menu bar app: "
-                          "start it in the Menu bar tab (5).")
+            status.update("[yellow]No history yet.[/] History is recorded by the Stat Collector: "
+                          "start it in the Stat Collector tab (5).")
         elif time.time() - latest > 120:
-            status.update(f"[yellow]Last record {fmt_ts(latest)}. The menu bar app is not recording: "
-                          "start it in the Menu bar tab (5).[/]")
+            status.update(f"[yellow]Last record {fmt_ts(latest)}. The Stat Collector is not recording: "
+                          "start it in the Stat Collector tab (5).[/]")
         else:
             status.update(f"{len(rows)} records in range. Last record {fmt_ts(latest, with_date=False)}. "
                           "Click the chart, then ←/→ (shift for ×10) to see top apps at any time.")

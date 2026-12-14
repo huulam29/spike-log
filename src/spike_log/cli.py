@@ -9,7 +9,7 @@ import time
 from . import config as config_mod
 from . import control, guard, paths
 
-DAMAGED_HINT = "the menu bar app sets it aside and starts a new one while it runs"
+DAMAGED_HINT = "the Stat Collector sets it aside and starts a new one while it runs"
 
 
 def _run(result: tuple[bool, str]) -> int:
@@ -26,9 +26,9 @@ def status() -> int:
     if st.running:
         ver = st.version or "before 0.2.0"
         stale = "" if ver == __version__ else " (restart it to run this version: `spike-log stop`, `spike-log start`)"
-        print(f"Menu bar app: running (pid {st.pid}, version {ver}){stale}")
+        print(f"Stat Collector: running (pid {st.pid}, version {ver}){stale}")
     else:
-        print("Menu bar app: stopped (start it with `spike-log start` or from the dashboard's Menu bar tab)")
+        print("Stat Collector: stopped (start it with `spike-log start` or from the dashboard's Stat Collector tab)")
     print(f"Start at login: {'on' if st.login_enabled else 'off'}")
     trip = guard.last_trip_line()
     if trip:
@@ -78,14 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"spike-log {__version__}")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("tui", help="open the dashboard (default)")
-    sub.add_parser("start", help="start the menu bar app if it is not running")
-    sub.add_parser("stop", help="stop the menu bar app")
-    d = sub.add_parser("daemon", help="run the collector and menu bar app in the foreground")
+    sub.add_parser("start", help="start the Stat Collector if it is not running")
+    sub.add_parser("stop", help="stop the Stat Collector")
+    d = sub.add_parser("daemon", help="run the Stat Collector in the foreground")
     d.add_argument("--headless", action="store_true", help="no menu bar, just collect and alert")
     d.add_argument("--log-file", action="store_true", help="log to ~/Library/Logs/spike-log instead of stderr")
-    sub.add_parser("install-agent", help="start the menu bar app at login (and start it now)")
-    sub.add_parser("uninstall-agent", help="don't start the menu bar app at login")
-    sub.add_parser("status", help="show whether the menu bar app runs, and file locations")
+    sub.add_parser("install-agent", help="start the Stat Collector at login (and start it now)")
+    sub.add_parser("uninstall-agent", help="don't start the Stat Collector at login")
+    sub.add_parser("status", help="show whether the Stat Collector runs, and file locations")
     sub.add_parser("config", help="print the config file path (creates it with defaults)")
     sub.add_parser("cleanup", help="delete expired history and compact the database now (also runs daily)")
     args = ap.parse_args(argv)

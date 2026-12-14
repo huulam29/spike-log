@@ -149,7 +149,7 @@ def _taskinfo_reader():
 
 
 def _is_spike_log(p: psutil.Process) -> bool:
-    """spike-log's own processes (menu bar app, dashboard) run as `python -m spike_log ...`."""
+    """spike-log's own processes (Stat Collector, dashboard) run as `python -m spike_log ...`."""
     try:
         args = p.cmdline()
     except (psutil.Error, OSError):

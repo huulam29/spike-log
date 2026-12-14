@@ -57,9 +57,9 @@ async def test_settings_save(tmp_path):
         assert "Not saved" in str(app.query_one("#settings-msg").render())
 
 
-async def test_menubar_tab(tmp_path, monkeypatch):
+async def test_stat_collector_tab(tmp_path, monkeypatch):
     from spike_log import control
-    from spike_log.tui import menubar
+    from spike_log.tui import collector_tab
 
     state = {"running": False, "login": True}
     calls = []
@@ -71,16 +71,18 @@ async def test_menubar_tab(tmp_path, monkeypatch):
     def fake_start():
         calls.append("start")
         state["running"] = True
-        return True, "Started spike-log in the menu bar."
+        return True, "Started the Stat Collector; its readings are in the menu bar."
 
-    monkeypatch.setattr(menubar.control, "status", fake_status)
-    monkeypatch.setattr(menubar.control, "start", fake_start)
+    monkeypatch.setattr(collector_tab.control, "status", fake_status)
+    monkeypatch.setattr(collector_tab.control, "start", fake_start)
     app = SpikeLogApp(store=seeded_store(tmp_path))
     async with app.run_test(size=(150, 50)) as pilot:
         await pilot.press("5")
         await pilot.pause()
+        assert app.query_one("TabbedContent").active == "collector"
+        assert "Stat Collector" in str(app.query_one("Tab#--content-tab-collector").label)
         status = str(app.query_one("#mb-status").render())
-        assert "Not running" in status
+        assert "Stat Collector" in status and "Not running" in status
         assert app.query_one("#mb-stop").disabled and not app.query_one("#mb-start").disabled
         assert app.query_one("#mb-login").value is True
         await pilot.click("#mb-start")
@@ -91,12 +93,12 @@ async def test_menubar_tab(tmp_path, monkeypatch):
         assert "Started" in str(app.query_one("#mb-msg").render())
 
 
-async def test_menubar_tab_shows_the_last_self_stop(tmp_path, monkeypatch):
+async def test_stat_collector_tab_shows_the_last_self_stop(tmp_path, monkeypatch):
     from spike_log import control, guard
-    from spike_log.tui import menubar
+    from spike_log.tui import collector_tab
 
     guard.record_trip(guard.Trip("memory", "it used 250 MB of memory (limit 200 MB)"))
-    monkeypatch.setattr(menubar.control, "status", lambda: control.Status(False, None, None, False, False))
+    monkeypatch.setattr(collector_tab.control, "status", lambda: control.Status(False, None, None, False, False))
     app = SpikeLogApp(store=seeded_store(tmp_path))
     async with app.run_test(size=(150, 50)) as pilot:
         await pilot.press("5")
@@ -323,10 +325,10 @@ async def test_settings_card_time_saves_and_keeps_a_hand_edited_value(tmp_path):
 
 async def test_versions_are_shown_and_a_stale_menu_bar_app_is_flagged(tmp_path, monkeypatch):
     from spike_log import __version__, control
-    from spike_log.tui import menubar
+    from spike_log.tui import collector_tab
 
     running = {"version": "0.1.0"}
-    monkeypatch.setattr(menubar.control, "status",
+    monkeypatch.setattr(collector_tab.control, "status",
                         lambda: control.Status(True, 123, None, False, False, running["version"]))
     app = SpikeLogApp(store=seeded_store(tmp_path))
     async with app.run_test(size=(150, 50)) as pilot:
@@ -336,7 +338,7 @@ async def test_versions_are_shown_and_a_stale_menu_bar_app_is_flagged(tmp_path, 
         status = str(app.query_one("#mb-status").render())
         assert "version 0.1.0" in status and "Stop, then Start" in status
         running["version"] = __version__
-        app.query_one(menubar.MenuBarView).refresh_status()
+        app.query_one(collector_tab.CollectorView).refresh_status()
         await pilot.pause()
         assert "Stop, then Start" not in str(app.query_one("#mb-status").render())
 

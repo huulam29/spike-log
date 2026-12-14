@@ -25,7 +25,7 @@ Measured on an M-series Mac with ~500 processes; spike-log records its own usage
 
 | Part | CPU (% of one core) | Memory |
 |---|---|---|
-| Menu bar app (always on) | ~0.5–0.6% | ~45 MB |
+| Stat Collector (always on) | ~0.5–0.6% | ~45 MB |
 | Dashboard, Live tab | ~1.2% | ~55 MB, only while open |
 | Dashboard, other tabs | ~0.1–0.3% | |
 
@@ -39,7 +39,7 @@ brew tap huulam29/spike-log https://github.com/huulam29/spike-log
 brew install huulam29/spike-log/spike-log
 ```
 
-- Then `spike-log start`, or start it from the dashboard's **Menu bar** tab
+- Then `spike-log start`, or start it from the dashboard's **Stat Collector** tab
 - From a git checkout: `./install.sh`
 
 ## Use
@@ -47,7 +47,7 @@ brew install huulam29/spike-log/spike-log
 | Command | What it does |
 |---|---|
 | `spike-log` | Open the dashboard |
-| `spike-log start` / `stop` | Start or stop the menu bar app |
+| `spike-log start` / `stop` | Start or stop the Stat Collector |
 | `spike-log install-agent` | Start it at login |
 | `spike-log status` | Version, state and file locations |
 

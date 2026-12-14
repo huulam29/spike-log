@@ -1,4 +1,4 @@
-"""Start, stop and inspect the menu bar app, and turn start-at-login on or off."""
+"""Start, stop and inspect the Stat Collector, and turn start-at-login on or off."""
 from __future__ import annotations
 
 import fcntl
@@ -118,7 +118,7 @@ def _wait(running: bool, timeout: float = 5.0) -> bool:
 
 def start() -> tuple[bool, str]:
     if is_running():
-        return True, "spike-log is already running in the menu bar."
+        return True, "The Stat Collector is already running."
     if paths.agent_plist().exists():
         if _launchctl("print", _target()).returncode != 0:
             _launchctl("bootstrap", _domain(), str(paths.agent_plist()))
@@ -127,7 +127,7 @@ def start() -> tuple[bool, str]:
     else:
         spawn_detached()
     if _wait(True):
-        return True, "Started spike-log in the menu bar."
+        return True, "Started the Stat Collector; its readings are in the menu bar."
     return False, f"spike-log did not start. See the logs in {paths.log_dir()}."
 
 
@@ -142,7 +142,7 @@ def stop() -> tuple[bool, str]:
     except PermissionError as exc:
         return False, f"Could not stop process {pid}: {exc}"
     if _wait(False, 10.0):
-        return True, "Stopped spike-log. The menu bar icon is gone and no history or alerts are recorded."
+        return True, "Stopped the Stat Collector. The menu bar item is gone and no history or alerts are recorded."
     return False, f"Process {pid} did not stop."
 
 
@@ -178,7 +178,7 @@ def enable_login() -> tuple[bool, str]:
             spawn_detached()
         return False, f"launchctl bootstrap failed: {res.stderr.strip()}"
     _wait(True)
-    return True, "spike-log now starts at login, and is running in the menu bar."
+    return True, "The Stat Collector now starts at login, and is running."
 
 
 def disable_login() -> tuple[bool, str]:

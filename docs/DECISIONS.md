@@ -465,3 +465,12 @@ sets the accessory activation policy before it starts, as an `LSUIElement` app w
 switcher entry, and its menu bar item, cards and menus work as before. It is set in code because spike-log
 has no app bundle of its own to carry an `Info.plist`. Stop it from its menu's Quit spike-log, `spike-log
 stop` or the dashboard's Menu bar tab.
+
+### D-052: The background process is called the Stat Collector
+Decided with the owner. "Menu bar app" named where the process shows itself, not what it does, and read
+as the whole of spike-log, so people could not tell it from the dashboard. Everything people see calls it
+the **Stat Collector**: the dashboard tab (key 5), `spike-log status`, command help, messages and the
+guides. The menu bar item, its menu and the alert cards are its user interface and keep their names. Code
+keeps its names (`daemon`, `Monitor`, `run_menubar`), and so do the `spike-log daemon` command, the
+launchd label and files on disk, so existing installs and login items keep working. Earlier decisions
+and changelog sections say "menu bar app" for the same thing.
