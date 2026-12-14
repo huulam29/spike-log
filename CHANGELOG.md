@@ -15,6 +15,8 @@ Versions and releases: docs/guides/releasing.md.
   the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
   and the command help use the name.
 
+## [0.4.2] - 2026-12-14
+
 ### Fixed
 
 - The menu bar app no longer shows a Python icon in the Dock when installed with Homebrew, so quitting
@@ -233,7 +235,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/huulam29/spike-log/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/huulam29/spike-log/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/huulam29/spike-log/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/huulam29/spike-log/compare/v0.3.5...v0.3.6
