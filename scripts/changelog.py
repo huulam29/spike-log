@@ -69,7 +69,7 @@ def _key(version: str) -> tuple[int, ...]:
 
 
 def notes_since(text: str, version: str, since: str) -> str | None:
-    """Release notes for X.Y.Z covering every version after `since` that wasn't released (D-053)."""
+    """Release notes for X.Y.Z covering every version after `since` that wasn't released (D-054)."""
     _, _, older, _ = split(text)
     found = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", older, re.M)
     versions = [v for v in found if _key(since) < _key(v) <= _key(version)]

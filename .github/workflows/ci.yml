@@ -274,7 +274,7 @@ jobs:
           since=()
           if [ -n "$last" ]; then since=(--since "$last"); fi
           python3 scripts/changelog.py notes "$version" "${since[@]}" > "$RUNNER_TEMP/notes.md" \
-            || { echo "::error file=CHANGELOG.md::No ## [$version] section with entries."; exit 1; }  # D-053
+            || { echo "::error file=CHANGELOG.md::No ## [$version] section with entries."; exit 1; }  # D-054
           git config user.name "spike-log-release-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           { echo "spike-log $version"; echo; cat "$RUNNER_TEMP/notes.md"; } \

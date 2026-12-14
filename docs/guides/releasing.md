@@ -24,7 +24,7 @@ CI jobs `release` and `released`. Either:
   the version currently on `main` (for example several patch versions' worth of merges at once).
 
 A release tags `vX.Y.Z` and publishes the GitHub release, with the changelog sections of every version
-since the last release as its notes (D-053). It points the Homebrew formula at the new tag (bot commit
+since the last release as its notes (D-054). It points the Homebrew formula at the new tag (bot commit
 `Formula: spike-log X.Y.Z [skip ci]`), then checks that `brew tap` + `brew install
 huulam29/spike-log/spike-log` installs that version. Users get it with `brew update && brew upgrade
 huulam29/spike-log/spike-log`. Versions that aren't released stay in the changelog; the next release
