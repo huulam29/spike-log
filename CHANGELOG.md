@@ -9,6 +9,8 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
 ### Added
 
 - Alert cards can close themselves after 15 s, 30 s, 1 min or 5 min: set "On-screen alerts stay" in the
@@ -220,7 +222,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/huulam29/spike-log/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/huulam29/spike-log/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/huulam29/spike-log/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/huulam29/spike-log/compare/v0.3.4...v0.3.5
