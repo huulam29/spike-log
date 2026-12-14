@@ -79,6 +79,32 @@ def test_close_button_closes_only_its_card(stack):
     assert not panel.isVisible() and stack.opened == []
 
 
+def test_cards_stay_without_a_time(stack):
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0)
+    assert stack._cards[0]["timer"] is None
+
+
+def test_timed_card_closes_itself_and_a_repeat_restarts_the_time(stack):
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0, seconds=30)
+    stack.show(("memory", "system"), "High memory", "Memory 95%", 0)
+    first_timer = stack._cards[1]["timer"]
+    assert 28 < first_timer.fireDate().timeIntervalSinceNow() <= 30
+    stack.show(("cpu", "system"), "High CPU", "CPU 97%", 0, seconds=30)
+    assert not first_timer.isValid()
+    card = stack._cards[0]
+    panel = card["panel"]
+    card["timer"].fire()
+    assert stack.count() == 1 and stack._cards[0]["key"] == ("memory", "system")
+    assert not panel.isVisible()
+
+
+def test_dismissing_a_timed_card_stops_its_timer(stack):
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0, seconds=15)
+    timer = stack._cards[0]["timer"]
+    _buttons(stack._cards[0]["panel"])["Dismiss"].performClick_(None)
+    assert stack.count() == 0 and not timer.isValid()
+
+
 def test_monitor_uses_its_alert_sink():
     from spike_log.daemon import Monitor
 

@@ -529,18 +529,18 @@ def run_menubar(to_file: bool) -> int:
 
     cards: list[Cards] = []
 
-    def show_card(a) -> None:
+    def show_card(a, seconds: int) -> None:
         try:
             if not cards:
                 cards.append(Cards(open_dashboard))
-            cards[0].show((a.rule, a.scope), a.title, a.message, a.ts)
+            cards[0].show((a.rule, a.scope), a.title, a.message, a.ts, seconds)
         except Exception:
             log.exception("Could not show the alert card; sending a notification instead")
             notify.send(a.title, a.message)
 
     def alert_sink(a) -> None:
         if mon.cfg.alerts.keep_on_screen:
-            AppHelper.callAfter(show_card, a)
+            AppHelper.callAfter(show_card, a, mon.cfg.alerts.card_seconds)
         else:
             notify.send(a.title, a.message)
 

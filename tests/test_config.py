@@ -71,3 +71,15 @@ def test_errors_reports_bad_values():
     cfg.alerts.cpu.threshold = 300
     msgs = config.errors(cfg)
     assert any("Live sample interval" in m for m in msgs) and any("cpu" in m for m in msgs)
+
+
+def test_cards_stay_until_dismissed_by_default_and_take_whole_seconds(tmp_path):
+    p = tmp_path / "c.toml"
+    assert config.load(p).alerts.card_seconds == 0
+    p.write_text("[alerts]\ncard_seconds = 30\n")
+    assert config.load(p).alerts.card_seconds == 30
+    p.write_text("[alerts]\ncard_seconds = -5\n")
+    assert config.load(p).alerts.card_seconds == 0
+    cfg = config.Config()
+    cfg.alerts.card_seconds = 1.5
+    assert config.errors(cfg) == ["Card closes after (s) must be a whole number"]

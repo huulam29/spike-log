@@ -42,7 +42,7 @@ Each works without the other.
 - Memory per app is its footprint, as Activity Monitor shows (D-003); disk free is what Finder shows
   (D-006).
 - An alert fires when a value stays past its threshold, then waits a cooldown. It shows as a card that
-  stays until dismissed (D-023).
+  stays until dismissed, or for a set time (D-023, D-050).
 - Each sustained breach is stored as a **spike** with the apps on top at its peak.
 - spike-log watches its own use and steps back, or restarts, if it gets heavy (D-047).
 
