@@ -341,11 +341,14 @@ replaces the deploy key under its old title. Until the release job points the fo
 installs v0.2.0, which has no `spike-log` command, so this pull request must be released (it has the
 `release` label) and Homebrew users upgrade after that. Version 0.3.0 marks the rename. Old changelog sections keep the old name: they describe those releases.
 
-### D-044: Install docs and CI trust the formula, not the whole tap
-Newer Homebrew versions refuse to load a formula from a third-party tap until the user trusts it (`brew trust`), so
-`brew tap` and `brew install` alone fail with "untrusted tap". The README and the post-release install
-check run `brew trust --formula huulam29/spike-log/spike-log`: it trusts this formula only, not anything
-added to the tap later, the narrowest grant that makes the install work. The pre-release Homebrew check
+### D-044: Install by the formula's full name, which trusts only that formula
+Newer Homebrew versions refuse to load a formula from a third-party tap until the user trusts it, so
+`brew install spike-log` after `brew tap` fails with "untrusted tap". `brew install
+huulam29/spike-log/spike-log` trusts that one formula by itself, as `brew trust --formula` would, and not
+anything added to the tap later: the narrowest grant, without a separate `brew trust` step, and older
+Homebrew versions without `brew trust` accept it too. The README, the usage guide and the post-release
+install check all use it. The `brew tap` line with the URL stays because the repository is not named
+`homebrew-spike-log`, so Homebrew cannot find the tap from the short name. The pre-release Homebrew check
 installs from a local tap made with `brew tap-new`, which Homebrew trusts already, so it never saw this.
 
 ### D-045: Documents in levels; general rules as skills

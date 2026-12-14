@@ -25,7 +25,7 @@ CI jobs `release` and `released`. Either:
 
 A release tags `vX.Y.Z`, publishes the GitHub release with the version's changelog section as its notes,
 points the Homebrew formula at the new tag (bot commit `Formula: spike-log X.Y.Z [skip ci]`), then checks
-that `brew tap` + `brew install spike-log` installs that version. Users get it with
+that `brew tap` + `brew install huulam29/spike-log/spike-log` installs that version. Users get it with
 `brew update && brew upgrade spike-log`. Versions that aren't released stay in the changelog and are
 included in the next release's code. Releasing a version that is already tagged does nothing.
 

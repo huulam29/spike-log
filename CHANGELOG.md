@@ -14,6 +14,11 @@ Versions and releases: docs/guides/releasing.md.
 - Alert cards can close themselves after 15 s, 30 s, 1 min or 5 min: set "On-screen alerts stay" in the
   dashboard's Settings tab. By default they still stay until you dismiss them.
 
+### Changed
+
+- Homebrew install is two commands: `brew install huulam29/spike-log/spike-log` trusts the formula
+  itself, so the separate `brew trust` step is gone.
+
 ## [0.4.0] - 2026-12-13
 
 ### Fixed
