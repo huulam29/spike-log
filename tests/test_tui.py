@@ -296,6 +296,31 @@ async def test_settings_rejects_out_of_range_and_reloads_hand_edits(tmp_path):
         assert app.query_one("#cpu-threshold").value == "42"
 
 
+
+async def test_settings_card_time_saves_and_keeps_a_hand_edited_value(tmp_path):
+    import os
+
+    from spike_log import paths
+
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#card_seconds"))
+        select = app.query_one("#card_seconds")
+        assert select.value == 0
+        select.value = 30
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.card_seconds == 30)
+        cfg = config.load()
+        cfg.alerts.card_seconds = 45
+        config.save(cfg)
+        os.utime(paths.config_file(), (1, 1))
+        await pilot.press("1", "4")
+        await _until(pilot, lambda: app.query_one("#card_seconds").value == 45)
+        app.query_one("#save").press()
+        await pilot.pause()
+        assert config.load().alerts.card_seconds == 45
+
 async def test_versions_are_shown_and_a_stale_menu_bar_app_is_flagged(tmp_path, monkeypatch):
     from spike_log import __version__, control
     from spike_log.tui import menubar

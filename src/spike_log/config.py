@@ -39,6 +39,7 @@ class Sampling:
 class Alerts:
     notifications: bool = True
     keep_on_screen: bool = True
+    card_seconds: int = 0
     cpu: Rule = field(default_factory=lambda: Rule(threshold=85, duration=30))
     memory: Rule = field(default_factory=lambda: Rule(threshold=90, duration=30))
     memory_pressure_critical: bool = True
@@ -71,6 +72,7 @@ LIMITS: dict[str, tuple[float, float, type]] = {
     "alerts.disk_free.threshold": (0, 100, float),
     "alerts.app_cpu.threshold": (0, 100_000, float),
     "alerts.app_memory_gb.threshold": (0, 100_000, float),
+    "alerts.card_seconds": (0, 86400, int),
     "duration": (0, 86400, int),
     "cooldown": (0, 30 * 86400, int),
 }
@@ -79,7 +81,7 @@ LABELS = {
     "live_interval": "Live sample interval", "history_interval": "History interval",
     "retention_days": "Keep history (days)", "top_n": "Apps stored per record",
     "app_min_cpu": "App history CPU limit", "app_min_mem_mb": "App history memory limit",
-    "threshold": "threshold", "duration": "'For (s)'", "cooldown": "cooldown",
+    "card_seconds": "Card closes after (s)", "threshold": "threshold", "duration": "'For (s)'", "cooldown": "cooldown",
 }
 
 

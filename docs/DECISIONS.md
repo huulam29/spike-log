@@ -444,3 +444,12 @@ A read-only store checks the file once when it opens (one read of `sqlite_master
 damaged, it reads from an empty in-memory history instead and says so. Readers still never move the file
 (D-025): the daemon does, at its next start or within three failed writes (D-048). `cleanup` writes, so it
 stops with a one-line message. Damage that a first read can't see still fails later, as before.
+
+### D-050: Alert cards can close themselves after a set time
+Some people want a card to go away on its own, as a banner does. `alerts.card_seconds` sets how long a
+card stays; 0, the default, keeps it until dismissed, as D-023 intends, so nothing changes unless you
+choose a time. The Settings tab offers 15 s, 30 s, 1 min and 5 min, and keeps any other whole number set
+in the file as a choice. The time is read when the alert arrives, so a change applies to the next card.
+Each card has its own one-shot timer on the main thread, cancelled when the card closes for any other
+reason; a repeat of the same rule and scope replaces the card and starts the time again. A card that
+closed itself stays in the menu's Recent alerts and the Alerts tab, like a dismissed one.
