@@ -9,6 +9,8 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-14
+
 ### Changed
 
 - The part of spike-log that runs in the background, samples, alerts and records history is now called
@@ -235,7 +237,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/huulam29/spike-log/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/huulam29/spike-log/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/huulam29/spike-log/compare/v0.3.6...v0.4.0
