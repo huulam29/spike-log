@@ -13,9 +13,6 @@ Versions and releases: docs/guides/releasing.md.
 
 ### Changed
 
-- The part of spike-log that runs in the background, samples, alerts and records history is now called
-  the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
-  and the command help use the name.
 - The menu bar menu's last item reads **Quit Stat Collector**: it stops the Stat Collector and leaves the
   dashboard open.
 
@@ -25,6 +22,23 @@ Versions and releases: docs/guides/releasing.md.
   released on their own (such as 0.4.1's alert card timing) appear in them.
 - The upgrade command in the usage guide names the formula in full, so copies installed before Homebrew
   required trust upgrade too: `brew update && brew upgrade huulam29/spike-log/spike-log`.
+
+## [0.4.4] - 2026-12-14
+
+### Fixed
+
+- An alert card set to close itself waits while the pointer is over it and starts its time again when
+  the pointer leaves, so it can't close while you read it.
+- An alert card set to close itself also closes while the spike-log menu is open, instead of waiting for
+  the menu to close.
+
+## [0.4.3] - 2026-12-14
+
+### Changed
+
+- The part of spike-log that runs in the background, samples, alerts and records history is now called
+  the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
+  and the command help use the name.
 
 ## [0.4.2] - 2026-12-14
 
@@ -247,7 +261,9 @@ Versions and releases: docs/guides/releasing.md.
   Homebrew install check; Dependabot updates.
 
 [Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.5.0
+[0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.4...v0.5.0
+[0.4.4]: https://github.com/huulam29/spike-log/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/huulam29/spike-log/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/huulam29/spike-log/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/huulam29/spike-log/compare/v0.3.6...v0.4.0

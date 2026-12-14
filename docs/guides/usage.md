@@ -88,7 +88,7 @@ Cooldown, unless listed: 10 min.
 
 | Alert cards | Default |
 |---|---|
-| Card stays on screen | Until dismissed; or 15 s, 30 s, 1 min, 5 min (`alerts.card_seconds`, 0 = until dismissed) |
+| Card stays on screen | Until dismissed; or 15 s, 30 s, 1 min, 5 min (`alerts.card_seconds`, 0 = until dismissed); the time waits while the pointer is over the card and starts again when it leaves |
 
 ## When spike-log uses too much itself
 

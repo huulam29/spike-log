@@ -477,6 +477,14 @@ keeps its names (`daemon`, `Monitor`, `run_menubar`), and so do the `spike-log d
 launchd label and files on disk, so existing installs and login items keep working. Earlier decisions
 and changelog sections say "menu bar app" for the same thing.
 
+### D-053: A timed card waits while the pointer is over it
+A card set to close itself (D-050) could close while someone was reading it. Like a macOS banner, its
+timer stops while the pointer is over the card, through a tracking area on the card that is active
+even though spike-log is never the active app. When the pointer leaves, the card gets its full time
+again rather than what was left, so a card just read never vanishes a moment later. The timer is added
+to the main run loop's common modes, not only the default mode, because the default mode does not run
+while a menu is open: with the spike-log menu open, timed cards would otherwise wait until it closed.
+
 ### D-054: Release notes cover every version since the last release
 Every merge gets a version but only some are released (D-036), so a release's own changelog section can
 hold only the last few changes: 0.5.0's notes would have left out the alert card timing of 0.4.1 and the
