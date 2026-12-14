@@ -10,7 +10,7 @@ and every command, setting, default and file is in [guides/usage.md](guides/usag
 ## 1. Overview
 
 ```
-Menu bar app (spike-log daemon; optionally started at login by launchd)
+Stat Collector (spike-log daemon; optionally started at login by launchd)
   Monitor thread, every sample
     Collector (psutil, ps, sysctl) ──► Snapshot
       ├─► alert Engine ──► alert card or notification
@@ -22,13 +22,13 @@ Menu bar app (spike-log daemon; optionally started at login by launchd)
 
 Dashboard (Textual, only while open)
   Live tab ──► its own Collector
-  History, Alerts, Menu bar tabs ──► Store, read-only
-  Settings tab ──► config.toml ──► reloaded by the menu bar app
+  History, Alerts, Stat Collector tabs ──► Store, read-only
+  Settings tab ──► config.toml ──► reloaded by the Stat Collector
 ```
 
 | Process | Role | Started by |
 |---|---|---|
-| **Menu bar app** (`spike-log daemon`) | Samples, alerts, records history, shows the menu bar item | launchd at login, `spike-log start`, or the dashboard's Menu bar tab |
+| **Stat Collector** (`spike-log daemon`) | Samples, alerts, records history, shows the menu bar item | launchd at login, `spike-log start`, or the dashboard's Stat Collector tab |
 | **Dashboard** (`spike-log`) | Viewer and settings editor | The user, in a terminal |
 
 Each works without the other.
@@ -66,7 +66,7 @@ No server, Docker or root.
 ```
 src/spike_log/
   cli.py              subcommands
-  daemon.py           Monitor (everything but UI), menu bar app, headless loop
+  daemon.py           the Stat Collector: Monitor (everything but UI), menu bar item, headless loop
   guard.py            limits on spike-log itself: slow down, stop, watchdog
   collector.py        Snapshot of CPU, memory, disks and per-app usage
   apps.py             process → app name
@@ -122,7 +122,7 @@ copy (D-019).
 
 ### 4.2 Running it
 
-Start at login is optional: the dashboard's Menu bar tab or `spike-log install-agent`. The LaunchAgent
+Start at login is optional: the dashboard's Stat Collector tab or `spike-log install-agent`. The LaunchAgent
 restarts spike-log after a crash, not after Quit (D-022). Stop closes open spikes and exits (D-018, D-021).
 
 ### 4.3 Sampling
@@ -189,7 +189,7 @@ One file in WAL mode. The daemon writes; the dashboard reads, and writes only it
 | **History** | CPU and memory chart over 1h, 24h or 7d, spikes, app rankings, spike-log itself (D-032) |
 | **Alerts** | Alerts and quits of the last 7 days |
 | **Settings** | Every rule and setting, checked before saving (D-028) |
-| **Menu bar** | Status, Start / Stop, start at login, spike-log's own use |
+| **Stat Collector** | Status, Start / Stop, start at login, spike-log's own use |
 
 Enter on an app opens its own history screen. Tabs refresh only while visible (D-029), and tables keep
 the reader's place (D-030).
@@ -215,7 +215,7 @@ spike-log must not cause the spikes it reports (P1): about half a percent of one
 - One call per process per sample (D-003, D-007).
 - The menu bar draws only what changed (D-015); dashboard tabs work only while visible (D-029).
 - It runs as low-priority work (D-016).
-- It records its own use, shown in History › spike-log itself and the Menu bar tab (D-017).
+- It records its own use, shown in History › spike-log itself and the Stat Collector tab (D-017).
 - It guards itself while running: slows down when its CPU is high, and stops and restarts after too
   much CPU, too much memory or a stall; a third stop within an hour stays stopped (D-047).
 

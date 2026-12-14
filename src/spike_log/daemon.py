@@ -1,4 +1,4 @@
-"""Background process: collector, alert engine, history writer and menu bar app (D-015)."""
+"""The Stat Collector: sampling, alert engine, history writer and menu bar item (D-015)."""
 from __future__ import annotations
 
 import contextlib
@@ -286,7 +286,7 @@ class Monitor:
                             "All of them are in Recent alerts and in the dashboard's Alerts tab."))
 
     def alert_sink(self, a) -> None:
-        """Deliver an alert. The menu bar app replaces this with on-screen cards."""
+        """Deliver an alert. With the menu bar, the Stat Collector replaces this with on-screen cards."""
         notify.send(a.title, a.message)
 
     def _db(self, what: str, method: str, *args):

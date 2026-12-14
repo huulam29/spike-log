@@ -8,9 +8,9 @@ from textual.widgets import Footer, Header, TabbedContent, TabPane
 from .. import __version__
 from ..store import Store
 from .alerts_view import AlertsView
+from .collector_tab import CollectorView
 from .history import HistoryView
 from .live import LiveView
-from .menubar import MenuBarView
 from .settings import SettingsView
 
 
@@ -23,7 +23,7 @@ class SpikeLogApp(App):
         Binding("2", "tab('history')", "History"),
         Binding("3", "tab('alerts')", "Alerts"),
         Binding("4", "tab('settings')", "Settings"),
-        Binding("5", "tab('menubar')", "Menu bar"),
+        Binding("5", "tab('collector')", "Stat Collector"),
     ]
 
     def __init__(self, store: Store | None = None) -> None:
@@ -41,13 +41,13 @@ class SpikeLogApp(App):
                 yield AlertsView(self.store)
             with TabPane("Settings", id="settings"):
                 yield SettingsView()
-            with TabPane("Menu bar", id="menubar"):
-                yield MenuBarView(self.store)
+            with TabPane("Stat Collector", id="collector"):
+                yield CollectorView(self.store)
         yield Footer()
 
     def on_mount(self) -> None:
         if self.store.damaged:
-            self.notify(f"History can't be read: {self.store.path} is damaged. The menu bar app sets it aside "
+            self.notify(f"History can't be read: {self.store.path} is damaged. The Stat Collector sets it aside "
                         "and starts a new one while it runs; reopen the dashboard to see it.",
                         title="History", severity="warning", timeout=30)
 

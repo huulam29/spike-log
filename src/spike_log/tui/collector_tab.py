@@ -1,4 +1,4 @@
-"""Menu bar tab: what the menu bar app does, whether it is running, and controls to start/stop it."""
+"""Stat Collector tab: what the Stat Collector does, whether it is running, and controls to start/stop it."""
 from __future__ import annotations
 
 import time
@@ -15,7 +15,7 @@ from .common import fmt_ts
 
 PURPOSE = """\
 [b]What it does[/]
-The menu bar app is the part of spike-log that runs in the background. While it runs, it:
+The Stat Collector is the part of spike-log that runs in the background. While it runs, it:
   • shows CPU and memory use in the menu bar, for example [b]C 23% M 61%[/]
   • checks your alert rules every few seconds and sends macOS notifications
   • records the history (and which apps caused each spike) shown in the History and Alerts tabs
@@ -29,9 +29,9 @@ WHEN_STOPPED = """\
 History already recorded is kept, and the Live tab still works while this dashboard is open."""
 
 
-class MenuBarView(VerticalScroll):
+class CollectorView(VerticalScroll):
     DEFAULT_CSS = """
-    MenuBarView { padding: 1 2; }
+    CollectorView { padding: 1 2; }
     .mb-text { margin-bottom: 1; }
     #mb-status { border: round $primary; padding: 0 1; height: auto; margin-bottom: 1; }
     #mb-actions { height: auto; }
@@ -100,7 +100,7 @@ class MenuBarView(VerticalScroll):
             age = time.time() - latest
             last = fmt_ts(latest) + (" [yellow](not recent)[/]" if age > 120 else "")
         self.query_one("#mb-status", Static).update(
-            f"Menu bar app:      {state}\nStart at login:    {login}\nLast history record: {last}"
+            f"Stat Collector:      {state}\nStart at login:      {login}\nLast history record: {last}"
         )
         self._render_usage(st)
         self.query_one("#mb-start", Button).disabled = st.running
@@ -126,10 +126,10 @@ class MenuBarView(VerticalScroll):
             d = self._daemon
             recent = d.cpu_percent
             recent_s = "measuring…" if recent is None else f"{recent:.2f}%"
-            daemon = (f"Menu bar app:  {recent_s} CPU (last minute), {d.lifetime_cpu_percent:.2f}% since it started, "
+            daemon = (f"Stat Collector: {recent_s} CPU (last minute), {d.lifetime_cpu_percent:.2f}% since it started, "
                       f"{d.rss / 1024**2:.0f} MB memory")
         else:
-            daemon = "Menu bar app:  not running (uses nothing)"
+            daemon = "Stat Collector: not running (uses nothing)"
         mine = self._me.cpu_percent
         mine_s = "measuring…" if mine is None else f"{mine:.1f}%"
         if time.time() - self._week_at > 60:
@@ -139,7 +139,7 @@ class MenuBarView(VerticalScroll):
                 f"Last 7 days:   average {ws.avg_cpu:.2f}% CPU, peak {ws.peak_cpu:.2f}% "
                 f"({fmt_ts(ws.peak_cpu_ts)}), peak memory {ws.peak_rss / 1024**2:.0f} MB "
                 f"— details in History › spike-log itself" if ws.rows else
-                "Last 7 days:   no records yet (the menu bar app writes one every history interval)")
+                "Last 7 days:   no records yet (the Stat Collector writes one every history interval)")
             trip = guard.last_trip_line()
             if trip:
                 self._week += f"\n[yellow]{trip}[/] (details in the log)"

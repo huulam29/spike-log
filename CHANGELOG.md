@@ -9,11 +9,18 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
-## [0.4.2] - 2026-12-14
-
 ### Changed
 
-- Menu bar app without a Dock icon (#22)
+- The part of spike-log that runs in the background, samples, alerts and records history is now called
+  the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
+  and the command help use the name.
+
+## [0.4.2] - 2026-12-14
+
+### Fixed
+
+- The menu bar app no longer shows a Python icon in the Dock when installed with Homebrew, so quitting
+  that icon can't stop spike-log by mistake.
 
 ## [0.4.1] - 2026-12-14
 
@@ -26,11 +33,6 @@ Versions and releases: docs/guides/releasing.md.
 
 - Homebrew install is two commands: `brew install huulam29/spike-log/spike-log` trusts the formula
   itself, so the separate `brew trust` step is gone.
-
-### Fixed
-
-- The menu bar app no longer shows a Python icon in the Dock when installed with Homebrew, so quitting
-  that icon can't stop spike-log by mistake.
 
 ## [0.4.0] - 2026-12-13
 

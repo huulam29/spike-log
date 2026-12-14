@@ -172,7 +172,7 @@ class Store:
                                 [(s.ts, a.name, a.cpu, a.rss) for a in active])
 
     def add_self_sample(self, ts: float, cpu: float, rss: int, total_cpu: float, total_rss: int) -> None:
-        """Store spike-log's own usage: the menu bar app alone and all spike-log processes together."""
+        """Store spike-log's own usage: the Stat Collector alone and all spike-log processes together."""
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO self_samples VALUES(?,?,?,?,?)",
                             (ts, cpu, rss, total_cpu, total_rss))
