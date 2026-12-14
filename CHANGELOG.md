@@ -9,6 +9,13 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Fixed
+
+- An alert card set to close itself waits while the pointer is over it and starts its time again when
+  the pointer leaves, so it can't close while you read it.
+- An alert card set to close itself also closes while the spike-log menu is open, instead of waiting for
+  the menu to close.
+
 ## [0.4.3] - 2026-12-14
 
 ### Changed
@@ -16,13 +23,6 @@ Versions and releases: docs/guides/releasing.md.
 - The part of spike-log that runs in the background, samples, alerts and records history is now called
   the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
   and the command help use the name.
-
-### Fixed
-
-- An alert card set to close itself waits while the pointer is over it and starts its time again when
-  the pointer leaves, so it can't close while you read it.
-- An alert card set to close itself also closes while the spike-log menu is open, instead of waiting for
-  the menu to close.
 
 ## [0.4.2] - 2026-12-14
 
