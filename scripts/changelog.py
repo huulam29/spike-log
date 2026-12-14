@@ -12,6 +12,7 @@ USAGE = """\
 usage:
   changelog.py check                       exit 1 if Unreleased has no entries
   changelog.py notes X.Y.Z                 print X.Y.Z's section (exit 1 if there is none)
+  changelog.py notes X.Y.Z --since A.B.C   print every section after A.B.C up to X.Y.Z, newest first
   changelog.py release X.Y.Z DATE URL      move Unreleased into a dated X.Y.Z section, add an empty
                                            Unreleased, update the links, print the notes"""
 
@@ -63,13 +64,37 @@ def section(text: str, version: str) -> str | None:
     return m.group(1).strip("\n") if m and has_entries(m.group(1)) else None
 
 
+def _key(version: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in version.split("."))
+
+
+def notes_since(text: str, version: str, since: str) -> str | None:
+    """Release notes for X.Y.Z covering every version after `since` that wasn't released (D-053)."""
+    _, _, older, _ = split(text)
+    found = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", older, re.M)
+    versions = [v for v in found if _key(since) < _key(v) <= _key(version)]
+    if version not in versions:
+        return None
+    if versions == [version]:
+        return section(text, version)
+    parts = []
+    for v in versions:
+        body = section(text, v)
+        if body:
+            parts.append(f"## {v}\n\n" + re.sub(r"^### ", "#### ", body, flags=re.M))
+    return "\n\n".join(parts) if section(text, version) else None
+
+
 def main(argv: list[str]) -> int:
     path = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
     text = path.read_text()
     if argv[:1] == ["check"]:
         return 0 if has_entries(split(text)[1]) else 1
-    if len(argv) == 2 and argv[0] == "notes":
-        body = section(text, argv[1])
+    if len(argv) in (2, 4) and argv[0] == "notes":
+        if len(argv) == 4 and argv[2] != "--since":
+            print(USAGE, file=sys.stderr)
+            return 2
+        body = section(text, argv[1]) if len(argv) == 2 else notes_since(text, argv[1], argv[3].lstrip("v"))
         if body is None:
             return 1
         print(body)

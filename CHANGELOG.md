@@ -21,6 +21,8 @@ Versions and releases: docs/guides/releasing.md.
 
 ### Fixed
 
+- Release notes list every version since the last release, so features from versions that were never
+  released on their own (such as 0.4.1's alert card timing) appear in them.
 - The upgrade command in the usage guide names the formula in full, so copies installed before Homebrew
   required trust upgrade too: `brew update && brew upgrade huulam29/spike-log/spike-log`.
 

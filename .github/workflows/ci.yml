@@ -270,8 +270,11 @@ jobs:
             echo "released=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          python3 scripts/changelog.py notes "$version" > "$RUNNER_TEMP/notes.md" \
-            || { echo "::error file=CHANGELOG.md::No ## [$version] section with entries."; exit 1; }
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD 2>/dev/null || true)
+          since=()
+          if [ -n "$last" ]; then since=(--since "$last"); fi
+          python3 scripts/changelog.py notes "$version" "${since[@]}" > "$RUNNER_TEMP/notes.md" \
+            || { echo "::error file=CHANGELOG.md::No ## [$version] section with entries."; exit 1; }  # D-053
           git config user.name "spike-log-release-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           { echo "spike-log $version"; echo; cat "$RUNNER_TEMP/notes.md"; } \

@@ -23,11 +23,12 @@ CI jobs `release` and `released`. Either:
 - run the workflow by hand: Actions › CI › Run workflow, branch `main`, tick **release**. This releases
   the version currently on `main` (for example several patch versions' worth of merges at once).
 
-A release tags `vX.Y.Z`, publishes the GitHub release with the version's changelog section as its notes,
-points the Homebrew formula at the new tag (bot commit `Formula: spike-log X.Y.Z [skip ci]`), then checks
-that `brew tap` + `brew install huulam29/spike-log/spike-log` installs that version. Users get it with
-`brew update && brew upgrade huulam29/spike-log/spike-log`. Versions that aren't released stay in the changelog and are
-included in the next release's code. Releasing a version that is already tagged does nothing.
+A release tags `vX.Y.Z` and publishes the GitHub release, with the changelog sections of every version
+since the last release as its notes (D-053). It points the Homebrew formula at the new tag (bot commit
+`Formula: spike-log X.Y.Z [skip ci]`), then checks that `brew tap` + `brew install
+huulam29/spike-log/spike-log` installs that version. Users get it with `brew update && brew upgrade
+huulam29/spike-log/spike-log`. Versions that aren't released stay in the changelog; the next release
+includes their code and their notes. Releasing a version that is already tagged does nothing.
 
 To choose a minor or major version, on your branch, with the changes listed under Unreleased:
 
