@@ -422,3 +422,13 @@ def test_daemon_runs_without_a_database_and_opens_it_later(monkeypatch):
     m.tick()
     assert m.store is not None and len(m.store.spikes(0)) == 1, "the open spike is written once it opens"
     m.close()
+
+
+def test_menu_bar_app_has_no_dock_icon():
+    appkit = pytest.importorskip("AppKit")
+    from spike_log.daemon import menu_bar_only
+
+    app = appkit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(appkit.NSApplicationActivationPolicyRegular)
+    menu_bar_only()
+    assert app.activationPolicy() == appkit.NSApplicationActivationPolicyAccessory
