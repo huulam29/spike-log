@@ -604,7 +604,7 @@ def run_menubar(to_file: bool) -> int:
                 None,
                 self.self_item,
                 rumps.MenuItem(f"spike-log {__version__}"),
-                rumps.MenuItem("Quit spike-log", callback=self.quit),
+                rumps.MenuItem("Quit Stat Collector", callback=self.quit),
             ]
             self._delegate = MenuDelegate.alloc().init()  # D-015
             self.menu._menu.setDelegate_(self._delegate)

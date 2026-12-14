@@ -14,6 +14,13 @@ Versions and releases: docs/guides/releasing.md.
 - The part of spike-log that runs in the background, samples, alerts and records history is now called
   the **Stat Collector**: the dashboard's Menu bar tab is the Stat Collector tab, and `spike-log status`
   and the command help use the name.
+- The menu bar menu's last item reads **Quit Stat Collector**: it stops the Stat Collector and leaves the
+  dashboard open.
+
+### Fixed
+
+- The upgrade command in the usage guide names the formula in full, so copies installed before Homebrew
+  required trust upgrade too: `brew update && brew upgrade huulam29/spike-log/spike-log`.
 
 ## [0.4.2] - 2026-12-14
 
