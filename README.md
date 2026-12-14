@@ -36,8 +36,7 @@ Measured on an M-series Mac with ~500 processes; spike-log records its own usage
 
 ```bash
 brew tap huulam29/spike-log https://github.com/huulam29/spike-log
-brew trust --formula huulam29/spike-log/spike-log
-brew install spike-log
+brew install huulam29/spike-log/spike-log
 ```
 
 - Then `spike-log start`, or start it from the dashboard's **Menu bar** tab

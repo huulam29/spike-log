@@ -112,11 +112,9 @@ the installed one: restart it with `spike-log stop && spike-log start`.
 
 ```bash
 brew tap huulam29/spike-log https://github.com/huulam29/spike-log
-brew trust --formula huulam29/spike-log/spike-log
-brew install spike-log
+brew install huulam29/spike-log/spike-log
 ```
 
-- If Homebrew answers "Unknown command: trust", skip that line.
 - Needs current Command Line Tools: Software Update, or `xcode-select --install`.
 
 - Upgrade: `brew update && brew upgrade spike-log`, then `spike-log stop && spike-log start`.

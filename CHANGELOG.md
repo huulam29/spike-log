@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Changed
+
+- Homebrew install is two commands: `brew install huulam29/spike-log/spike-log` trusts the formula
+  itself, so the separate `brew trust` step is gone.
+
 ## [0.4.0] - 2026-12-13
 
 ### Fixed
