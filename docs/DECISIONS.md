@@ -456,3 +456,12 @@ in the file as a choice. The time is read when the alert arrives, so a change ap
 Each card has its own one-shot timer on the main thread, cancelled when the card closes for any other
 reason; a repeat of the same rule and scope replaces the card and starts the time again. A card that
 closed itself stays in the menu's Recent alerts and the Alerts tab, like a dismissed one.
+
+### D-051: The menu bar app has no Dock icon
+Homebrew's Python is a framework build: it runs scripts from inside its own `Python.app` bundle, so macOS
+treated the menu bar app as an ordinary app, with a "Python" icon in the Dock whose Quit stopped
+spike-log. Python from uv, used by a git checkout, has no bundle and never showed one. The menu bar app
+sets the accessory activation policy before it starts, as an `LSUIElement` app would: no Dock icon, no app
+switcher entry, and its menu bar item, cards and menus work as before. It is set in code because spike-log
+has no app bundle of its own to carry an `Info.plist`. Stop it from its menu's Quit spike-log, `spike-log
+stop` or the dashboard's Menu bar tab.

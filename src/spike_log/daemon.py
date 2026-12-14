@@ -504,6 +504,13 @@ def run_headless() -> int:
     return 0
 
 
+def menu_bar_only() -> None:
+    """No Dock icon and no Quit from the Dock, even when Python runs from its own app bundle (D-051)."""
+    from AppKit import NSApplication, NSApplicationActivationPolicyAccessory
+
+    NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+
+
 def run_menubar(to_file: bool) -> int:
     import rumps
 
@@ -674,6 +681,7 @@ def run_menubar(to_file: bool) -> int:
     except ImportError:
         signal.signal(signal.SIGTERM, on_term)
     log.info("spike-log %s daemon started", __version__)
+    menu_bar_only()
     app = App()
     mon.guard.beat("menu bar", guard_mod.WATCH_EVERY_SECONDS)
     worker.start()

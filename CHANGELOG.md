@@ -21,6 +21,11 @@ Versions and releases: docs/guides/releasing.md.
 - Homebrew install is two commands: `brew install huulam29/spike-log/spike-log` trusts the formula
   itself, so the separate `brew trust` step is gone.
 
+### Fixed
+
+- The menu bar app no longer shows a Python icon in the Dock when installed with Homebrew, so quitting
+  that icon can't stop spike-log by mistake.
+
 ## [0.4.0] - 2026-12-13
 
 ### Fixed
