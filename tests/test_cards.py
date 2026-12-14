@@ -105,6 +105,54 @@ def test_dismissing_a_timed_card_stops_its_timer(stack):
     assert stack.count() == 0 and not timer.isValid()
 
 
+def _pointer(panel, kind):
+    from AppKit import NSEvent
+
+    parts = ("enterExitEventWithType", "location", "modifierFlags", "timestamp", "windowNumber", "context",
+             "eventNumber", "trackingNumber", "userData", "")
+    make = getattr(NSEvent, "_".join(parts))
+    return make(kind, (10, 10), 0, 0, panel.windowNumber(), None, 0, 0, None)
+
+
+def test_pointer_over_a_timed_card_pauses_it_until_it_leaves(stack):
+    from AppKit import NSEventTypeMouseEntered, NSEventTypeMouseExited
+
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0, seconds=15)
+    card = stack._cards[0]
+    panel = card["panel"]
+    areas = panel.contentView().trackingAreas()
+    assert any(a.owner() == stack._target for a in areas)
+    timer = card["timer"]
+    stack._target.mouseEntered_(_pointer(panel, NSEventTypeMouseEntered))
+    assert card["timer"] is None and not timer.isValid()
+    stack._target.mouseExited_(_pointer(panel, NSEventTypeMouseExited))
+    assert 13 < card["timer"].fireDate().timeIntervalSinceNow() <= 15
+    assert stack.count() == 1 and panel.isVisible()
+
+
+def test_untimed_card_ignores_the_pointer(stack):
+    from AppKit import NSEventTypeMouseEntered, NSEventTypeMouseExited
+
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0)
+    panel = stack._cards[0]["panel"]
+    assert not panel.contentView().trackingAreas()
+    stack._target.mouseEntered_(_pointer(panel, NSEventTypeMouseEntered))
+    stack._target.mouseExited_(_pointer(panel, NSEventTypeMouseExited))
+    assert stack._cards[0]["timer"] is None
+
+
+def test_timed_card_closes_while_a_menu_is_open(stack):
+    from AppKit import NSEventTrackingRunLoopMode
+    from Foundation import NSDate, NSRunLoop
+
+    stack.show(("cpu", "system"), "High CPU", "CPU 92%", 0, seconds=1)
+    deadline = time.monotonic() + 5
+    while stack.count() and time.monotonic() < deadline:
+        NSRunLoop.currentRunLoop().runMode_beforeDate_(
+            NSEventTrackingRunLoopMode, NSDate.dateWithTimeIntervalSinceNow_(0.1))
+    assert stack.count() == 0
+
+
 def test_monitor_uses_its_alert_sink():
     from spike_log.daemon import Monitor
 

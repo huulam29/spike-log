@@ -53,6 +53,12 @@ def _target_class():
                 except Exception:
                     log.exception("Could not open the dashboard")
 
+            def mouseEntered_(self, event):  # noqa: N802
+                self.owner._pause(event.window())
+
+            def mouseExited_(self, event):  # noqa: N802
+                self.owner._resume(event.window())
+
         _TARGET.append(SpikeLogCardTarget)
     return _TARGET[0]
 
@@ -77,7 +83,7 @@ class Cards:
         if count > 1:
             title = f"{title} ({count}×)"
         panel = self._build(title, message, ts)
-        card = {"key": key, "panel": panel, "count": count, "timer": None}
+        card = {"key": key, "panel": panel, "count": count, "timer": None, "seconds": seconds}
         self._cards.insert(0, card)
         for extra in self._cards[MAX_CARDS:]:
             self._hide(extra)
@@ -85,10 +91,8 @@ class Cards:
         self._layout()
         panel.orderFrontRegardless()
         if seconds > 0:
-            from Foundation import NSTimer
-
-            card["timer"] = NSTimer.scheduledTimerWithTimeInterval_repeats_block_(
-                float(seconds), False, lambda _timer: self._expire(card))
+            self._watch_pointer(panel)
+            self._start(card)
 
     def dismiss_all(self) -> None:
         for c in self._cards:
@@ -105,6 +109,42 @@ class Cards:
             card["timer"].invalidate()
             card["timer"] = None
         card["panel"].orderOut_(None)
+
+    def _watch_pointer(self, panel) -> None:
+        from AppKit import (
+            NSTrackingActiveAlways,
+            NSTrackingArea,
+            NSTrackingInVisibleRect,
+            NSTrackingMouseEnteredAndExited,
+        )
+
+        view = panel.contentView()
+        area = NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
+            view.bounds(), NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect,
+            self._target, None)
+        view.addTrackingArea_(area)
+
+    def _start(self, card: dict) -> None:
+        from Foundation import NSRunLoop, NSRunLoopCommonModes, NSTimer
+
+        timer = NSTimer.timerWithTimeInterval_repeats_block_(
+            float(card["seconds"]), False, lambda _timer: self._expire(card))
+        NSRunLoop.mainRunLoop().addTimer_forMode_(timer, NSRunLoopCommonModes)  # D-053
+        card["timer"] = timer
+
+    def _card_of(self, panel) -> dict | None:
+        return next((c for c in self._cards if c["panel"] == panel), None)
+
+    def _pause(self, panel) -> None:
+        card = self._card_of(panel)
+        if card is not None and card["timer"] is not None:
+            card["timer"].invalidate()
+            card["timer"] = None
+
+    def _resume(self, panel) -> None:
+        card = self._card_of(panel)
+        if card is not None and card["seconds"] > 0 and card["timer"] is None:
+            self._start(card)
 
     def _expire(self, card: dict) -> None:
         card["timer"] = None
