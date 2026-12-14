@@ -1,4 +1,4 @@
-"""Alert cards: alerts that stay on screen until dismissed (D-023)."""
+"""Alert cards: alerts that stay on screen until dismissed, or for a set time (D-023, D-050)."""
 from __future__ import annotations
 
 import logging
@@ -67,37 +67,57 @@ class Cards:
         self._target.owner = self
 
 
-    def show(self, key: tuple, title: str, message: str, ts: float) -> None:
+    def show(self, key: tuple, title: str, message: str, ts: float, seconds: int = 0) -> None:
         old = next((c for c in self._cards if c["key"] == key), None)
         count = 1
         if old is not None:
             count = old["count"] + 1
             self._cards.remove(old)
-            old["panel"].orderOut_(None)
+            self._hide(old)
         if count > 1:
             title = f"{title} ({count}×)"
         panel = self._build(title, message, ts)
-        self._cards.insert(0, {"key": key, "panel": panel, "count": count})
+        card = {"key": key, "panel": panel, "count": count, "timer": None}
+        self._cards.insert(0, card)
         for extra in self._cards[MAX_CARDS:]:
-            extra["panel"].orderOut_(None)
+            self._hide(extra)
         del self._cards[MAX_CARDS:]
         self._layout()
         panel.orderFrontRegardless()
+        if seconds > 0:
+            from Foundation import NSTimer
+
+            card["timer"] = NSTimer.scheduledTimerWithTimeInterval_repeats_block_(
+                float(seconds), False, lambda _timer: self._expire(card))
 
     def dismiss_all(self) -> None:
         for c in self._cards:
-            c["panel"].orderOut_(None)
+            self._hide(c)
         self._cards.clear()
 
     def count(self) -> int:
         return len(self._cards)
 
 
+    @staticmethod
+    def _hide(card: dict) -> None:
+        if card["timer"] is not None:
+            card["timer"].invalidate()
+            card["timer"] = None
+        card["panel"].orderOut_(None)
+
+    def _expire(self, card: dict) -> None:
+        card["timer"] = None
+        if card in self._cards:
+            self._hide(card)
+            self._cards.remove(card)
+            self._layout()
+
     def _close_panel_of(self, sender) -> None:
         win = sender.window()
         for c in self._cards:
             if c["panel"] == win:
-                c["panel"].orderOut_(None)
+                self._hide(c)
                 self._cards.remove(c)
                 break
         self._layout()

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, VerticalScroll
-from textual.widgets import Button, Input, Label, Static, Switch
+from textual.widgets import Button, Input, Label, Select, Static, Switch
 
 from .. import config as config_mod
 from .. import paths
@@ -12,6 +12,21 @@ from ..config import RULE_NAMES
 
 UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free (below)", "app_cpu": "% of one core",
          "app_memory_gb": "GB"}
+CARD_CHOICES = (0, 15, 30, 60, 300)
+
+
+def card_options(current: int) -> list[tuple[str, int]]:
+    """Choices for how long a card stays; a value set by hand in the file is kept as a choice."""
+    values = sorted({*CARD_CHOICES, current})
+    return [(_card_label(v), v) for v in values]
+
+
+def _card_label(seconds: int) -> str:
+    if seconds == 0:
+        return "Until dismissed"
+    if seconds % 60 == 0:
+        return f"{seconds // 60} min"
+    return f"{seconds} s"
 
 
 class SettingsView(VerticalScroll):
@@ -66,6 +81,9 @@ class SettingsView(VerticalScroll):
             yield Switch(value=cfg.alerts.notifications, id="notifications")
             yield Label("Keep alerts on screen until dismissed")
             yield Switch(value=cfg.alerts.keep_on_screen, id="keep_on_screen")
+            yield Label("On-screen alerts stay")
+            yield Select(card_options(cfg.alerts.card_seconds), value=cfg.alerts.card_seconds,
+                         allow_blank=False, id="card_seconds")
             yield Label("Also alert on critical memory pressure")
             yield Switch(value=cfg.alerts.memory_pressure_critical, id="pressure")
             yield Label("Also measure system processes")
@@ -115,6 +133,7 @@ class SettingsView(VerticalScroll):
                 r.cooldown = self._num(f"{name}-cooldown", f"{label} cooldown")
             cfg.alerts.notifications = self.query_one("#notifications", Switch).value
             cfg.alerts.keep_on_screen = self.query_one("#keep_on_screen", Switch).value
+            cfg.alerts.card_seconds = self.query_one("#card_seconds", Select).value
             cfg.alerts.memory_pressure_critical = self.query_one("#pressure", Switch).value
             cfg.sampling.system_processes = self.query_one("#system_processes", Switch).value
             for key in ("live_interval", "history_interval", "retention_days", "top_n", "app_min_cpu",
@@ -145,6 +164,9 @@ class SettingsView(VerticalScroll):
         self.query_one("#notifications", Switch).value = cfg.alerts.notifications
         self.query_one("#pressure", Switch).value = cfg.alerts.memory_pressure_critical
         self.query_one("#keep_on_screen", Switch).value = cfg.alerts.keep_on_screen
+        card = self.query_one("#card_seconds", Select)
+        card.set_options(card_options(cfg.alerts.card_seconds))
+        card.value = cfg.alerts.card_seconds
         self.query_one("#system_processes", Switch).value = cfg.sampling.system_processes
         for k in ("live_interval", "history_interval", "retention_days", "top_n", "app_min_mem_mb"):
             self.query_one(f"#{k}", Input).value = str(getattr(cfg.sampling, k))
