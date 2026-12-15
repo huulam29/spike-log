@@ -493,6 +493,20 @@ it (`git describe`) and publishes every section after it, newest first, each und
 GitHub release notes and the tag message. With no unreleased versions in between, the notes are the
 version's section alone, as before. The changelog keeps one section per version.
 
+### D-055: The dashboard shows outside text as written, never as markup
+Textual reads every plain string given to a `Static`, a `Label`, a border title, a notification or a
+DataTable cell as markup. App and process names, command lines, volume names, and the history that stores
+them are chosen by other programs, other users and disk images. A name such as `[/]` made the dashboard
+stop with a markup error, and one ending in a style could restyle or hide the lines after it, including
+the Quit dialog's list of processes (P2). So text from outside spike-log never goes into a markup string:
+- Table cells and column labels are `rich.text.Text`; `refill()` and `plain()` in `tui/common.py` wrap them.
+- Text that mixes markup with a name is built with `Content.from_markup(template, name=...)`, which inserts
+  the value as plain text. Several lines are joined with `lines()`, where a `str` part is plain text.
+- Notifications that carry a name or an error set `markup=False`.
+
+Escaping with `textual.markup.escape` was rejected: it leaves `[$variable]`, uppercase tags and trailing
+backslashes to be read as markup.
+
 ### D-056: History can aggregate each app per hour or per day
 Seven days of app rankings hide when an app was busy. The History tab's Aggregate choice (off, 1 hour,
 1 day; key **a**) turns both ranking tables into one row per app and time bucket, with its samples in the

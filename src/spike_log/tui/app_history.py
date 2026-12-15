@@ -6,6 +6,7 @@ import time
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
+from textual.content import Content
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Select, Static
 from textual_plotext import PlotextPlot
@@ -13,7 +14,7 @@ from textual_plotext import PlotextPlot
 from ..alerts import RULE_LABELS
 from ..config import load as load_config
 from ..store import Store
-from .common import fmt_bytes, fmt_duration, fmt_ts, refill
+from .common import fmt_bytes, fmt_duration, fmt_ts, plain, refill
 
 RANGES = [("Last hour", 3600), ("Last 6 hours", 6 * 3600), ("Last 24 hours", 86400),
           ("Last 3 days", 3 * 86400), ("Last 7 days", 7 * 86400)]
@@ -59,7 +60,8 @@ class AppHistoryScreen(Screen):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="ah-head"):
-            yield Static(f"[b]{self.app_name}[/]  [dim]history of this app only. Esc to go back.[/]", id="ah-title")
+            yield Static(Content.from_markup("[b]$app[/]  [dim]history of this app only. Esc to go back.[/]",
+                                             app=self.app_name), id="ah-title")
             kill = Button("Kill-it", id="ah-kill", variant="error")
             kill.can_focus = False  # D-033
             yield kill
@@ -80,7 +82,7 @@ class AppHistoryScreen(Screen):
 
     def on_mount(self) -> None:
         self.query_one("#ah-spikes", DataTable).add_columns(
-            "Started", "Duration", "Rule", "Scope", "Peak", f"{self.app_name} at the peak")
+            "Started", "Duration", "Rule", "Scope", "Peak", plain(f"{self.app_name} at the peak"))
         self.load()
         self.set_interval(30, self.load)
 
@@ -158,4 +160,4 @@ class AppHistoryScreen(Screen):
             rows.append((str(sp.id), (fmt_ts(sp.start_ts), fmt_duration(end - sp.start_ts),
                                       RULE_LABELS.get(sp.rule, sp.rule), sp.scope, peak, share)))
         refill(table, rows)
-        table.border_title = f"Spikes involving {self.app_name}: {len(spikes)}"
+        table.border_title = Content(f"Spikes involving {self.app_name}: {len(spikes)}")

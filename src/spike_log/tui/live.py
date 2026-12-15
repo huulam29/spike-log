@@ -7,12 +7,13 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.content import Content
 from textual.coordinate import Coordinate
 from textual.widgets import DataTable, Label, Sparkline, Static
 
 from .. import mempressure
 from ..collector import Collector, Snapshot
-from .common import bar, fmt_bytes, set_column_label
+from .common import bar, fmt_bytes, lines, plain, set_column_label
 
 INTERVAL_SECONDS = 2.0
 HISTORY = int(5 * 60 / INTERVAL_SECONDS)
@@ -45,7 +46,7 @@ class LiveView(Vertical):
         self.sort_by = "cpu"
         self.show_root = True
         self._shown: list[tuple[str, ...]] = []
-        self._texts: dict[str, str] = {}
+        self._texts: dict[str, Content | str] = {}
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="live-top"):
@@ -109,11 +110,10 @@ class LiveView(Vertical):
             f"{fmt_bytes(s.mem_used)} / {fmt_bytes(s.mem_total)}\n"
             f"[b]Swap  [/] {fmt_bytes(s.swap_used)}    [b]Pressure[/] [{pcol}]{pressure}[/]"
         )
-        lines = []
-        for d in s.disks:
-            lines.append(f"[b]{d.label[:16]:16}[/] {bar(d.percent_used, 20)} "
-                         f"{fmt_bytes(d.free)} free ({d.percent_free:.0f}%)")
-        self._set("#live-disks", "\n".join(lines) or "No disks found")
+        disks = [Content.from_markup(f"[b]$label[/] {bar(d.percent_used, 20)} "
+                                     f"{fmt_bytes(d.free)} free ({d.percent_free:.0f}%)", label=f"{d.label[:16]:16}")
+                 for d in s.disks]
+        self._set("#live-disks", lines(*disks) if disks else "No disks found")
 
     def action_kill_app(self) -> None:
         table = self.query_one("#live-apps", DataTable)
@@ -125,7 +125,7 @@ class LiveView(Vertical):
         if event.data_table.id == "live-apps" and event.cursor_row < len(self._shown):
             self.app.open_app_history(self._shown[event.cursor_row][0])
 
-    def _set(self, wid: str, text: str) -> None:
+    def _set(self, wid: str, text: Content | str) -> None:
         if self._texts.get(wid) != text:
             self._texts[wid] = text
             self.query_one(wid, Static).update(text)
@@ -140,7 +140,7 @@ class LiveView(Vertical):
         rows = [(a.name, a.owner or "—", f"{a.cpu:.1f}", fmt_bytes(a.rss), str(a.procs))
                 for a in apps[:ROWS]]
         while table.row_count < len(rows):
-            table.add_row(*rows[table.row_count])
+            table.add_row(*map(plain, rows[table.row_count]))
             self._shown.append(rows[len(self._shown)])
         while table.row_count > len(rows):
             table.remove_row(table.coordinate_to_cell_key(Coordinate(table.row_count - 1, 0)).row_key)
@@ -151,7 +151,7 @@ class LiveView(Vertical):
                 continue
             for col, (new_v, old_v) in enumerate(zip(row, old, strict=False)):
                 if new_v != old_v:
-                    table.update_cell_at(Coordinate(i, col), new_v)
+                    table.update_cell_at(Coordinate(i, col), plain(new_v))
             self._shown[i] = row
         cur = table.cursor_row
         if follow is not None and not (0 <= cur < len(self._shown) and self._shown[cur][:2] == follow):

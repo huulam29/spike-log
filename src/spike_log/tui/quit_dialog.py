@@ -5,11 +5,13 @@ from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.content import Content
 from textual.screen import ModalScreen
 from textual.widgets import Button, Static
 
 from .. import proccontrol
 from ..store import record_process_action
+from .common import lines
 
 GRACE_SECONDS = 5.0
 SHOW_PROCS = 6
@@ -42,13 +44,14 @@ class QuitDialog(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="quit-box"):
-            yield Static(f"Looking up the processes of [b]{self.app_name}[/]…", id="quit-text")
+            yield Static(Content.from_markup("Looking up the processes of [b]$app[/]…", app=self.app_name),
+                         id="quit-text")
             with Horizontal(id="quit-buttons"):
                 yield Button("Cancel", id="cancel", variant="primary")
                 yield Button("Quit", id="go", variant="warning", disabled=True)
 
     def on_mount(self) -> None:
-        self.query_one("#quit-box").border_title = f"Quit {self.app_name}"
+        self.query_one("#quit-box").border_title = Content(f"Quit {self.app_name}")
         self.query_one("#cancel", Button).focus()
         self._lookup()
 
@@ -63,28 +66,31 @@ class QuitDialog(ModalScreen[str | None]):
         go = self.query_one("#go", Button)
         if plan.refusal:
             self.stage = "done"
-            text.update(f"[b]{self.app_name}[/] can't be quit from spike-log.\n\n{plan.refusal}")
+            text.update(Content.from_markup("[b]$app[/] can't be quit from spike-log.\n\n$refusal",
+                                            app=self.app_name, refusal=plan.refusal))
             go.display = False
             self.query_one("#cancel", Button).label = "Close"
             return
         self.stage = "confirm"
         own = plan.own
-        lines = [f"Quit [b]{self.app_name}[/]?" + (f"  [dim]{self.usage}[/]" if self.usage else ""), ""]
+        usage = "  [dim]$usage[/]" if self.usage else ""
+        parts: list[Content | str] = [
+            Content.from_markup(f"Quit [b]$app[/]?{usage}", app=self.app_name, usage=self.usage or ""), ""]
         if plan.mains:
-            lines.append(f"spike-log asks the app to quit, as ⌘Q does: it may ask you to save changes, "
+            parts.append(f"spike-log asks the app to quit, as ⌘Q does: it may ask you to save changes, "
                          f"and it closes its own helpers ({_plural(len(own), 'process')} in all).")
         else:
-            lines.append(f"spike-log asks {_plural(len(own), 'process')} to stop (SIGTERM). "
+            parts.append(f"spike-log asks {_plural(len(own), 'process')} to stop (SIGTERM). "
                          "Each can clean up before it exits.")
-        lines += ["", "[b]Processes[/]"]
+        parts += ["", Content.from_markup("[b]Processes[/]")]
         for p in own[:SHOW_PROCS]:
-            lines.append(f"  {p.pid:>6}  {p.command[:60]}")
+            parts.append(f"  {p.pid:>6}  {p.command[:60]}")
         if len(own) > SHOW_PROCS:
-            lines.append(f"  … and {len(own) - SHOW_PROCS} more")
+            parts.append(f"  … and {len(own) - SHOW_PROCS} more")
         if plan.others:
-            lines += ["", f"[dim]{_plural(len(plan.others), 'process')} of {self.app_name} run as another "
-                          "user and are left alone.[/]"]
-        text.update("\n".join(lines))
+            parts += ["", Content.from_markup(f"[dim]{_plural(len(plan.others), 'process')} of $app run as another "
+                                              "user and are left alone.[/]", app=self.app_name)]
+        text.update(lines(*parts))
         go.disabled = False
         self.query_one("#cancel", Button).focus()
 
@@ -108,11 +114,11 @@ class QuitDialog(ModalScreen[str | None]):
 
     def _offer_force(self, left: list[proccontrol.Proc]) -> None:
         self.stage = "force"
-        self.query_one("#quit-box").border_title = f"Force Quit {self.app_name}"
-        self.query_one("#quit-text", Static).update(
-            f"[b]{self.app_name}[/] is still running ({_plural(len(left), 'process')}).\n\n"
+        self.query_one("#quit-box").border_title = Content(f"Force Quit {self.app_name}")
+        self.query_one("#quit-text", Static).update(Content.from_markup(
+            f"[b]$app[/] is still running ({_plural(len(left), 'process')}).\n\n"
             "It may be waiting for you to save changes: check its windows first.\n\n"
-            "[b]Force Quit[/] ends it immediately (SIGKILL). [b]Unsaved work will be lost.[/]")
+            "[b]Force Quit[/] ends it immediately (SIGKILL). [b]Unsaved work will be lost.[/]", app=self.app_name))
         go = self.query_one("#go", Button)
         go.label, go.variant, go.disabled = "Force Quit", "error", False
         self.query_one("#cancel", Button).disabled = False
@@ -138,11 +144,11 @@ class QuitDialog(ModalScreen[str | None]):
             record_process_action(self.app.store.path, self.app_name, action, pids, result)
         except Exception as exc:
             self.app.call_from_thread(self.app.notify, f"Could not record the {action} in the history: {exc}",
-                                      severity="warning")
+                                      severity="warning", markup=False)
 
     def _finish(self, message: str, severity: str) -> None:
         self.stage = "done"
-        self.app.notify(message, severity=severity)
+        self.app.notify(message, severity=severity, markup=False)
         self.dismiss(message)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -153,12 +159,13 @@ class QuitDialog(ModalScreen[str | None]):
             self.query_one("#cancel", Button).disabled = True
             if self.stage == "confirm":
                 self.stage = "quitting"
-                self.query_one("#quit-text", Static).update(
-                    f"Asking [b]{self.app_name}[/] to quit… (waiting up to {GRACE_SECONDS:.0f} s)")
+                self.query_one("#quit-text", Static).update(Content.from_markup(
+                    f"Asking [b]$app[/] to quit… (waiting up to {GRACE_SECONDS:.0f} s)", app=self.app_name))
                 self._quit()
             elif self.stage == "force":
                 self.stage = "quitting"
-                self.query_one("#quit-text", Static).update(f"Force quitting [b]{self.app_name}[/]…")
+                self.query_one("#quit-text", Static).update(
+                    Content.from_markup("Force quitting [b]$app[/]…", app=self.app_name))
                 self._force()
 
     def action_cancel(self) -> None:

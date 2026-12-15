@@ -392,7 +392,7 @@ async def test_quit_dialog_confirms_then_quits_and_records(tmp_path, sleeper):
         await pilot.press("3")
         await pilot.pause()
         table = app.query_one("#alerts-table")
-        assert any(table.get_row_at(i)[1] == "You: quit" for i in range(table.row_count))
+        assert any(str(table.get_row_at(i)[1]) == "You: quit" for i in range(table.row_count))
         assert "1 quit by you" in table.border_title
 
 
@@ -536,11 +536,11 @@ async def test_history_aggregate_toggle(tmp_path):
         assert table.row_count >= 2
         assert app.query_one("#hist-agg").value == 3600
         first = table.get_row_at(0)
-        assert str(first[0]) in ("Safari", "Xcode") and int(first[2]) > 0
+        assert str(first[0]) in ("Safari", "Xcode") and int(str(first[2])) > 0
         await pilot.press("a")
         await _until(pilot, lambda: hv.aggregate == 86400)
         assert table.row_count in (2, 4)
-        assert sum(int(table.get_row_at(i)[2]) for i in range(table.row_count)) == 400
+        assert sum(int(str(table.get_row_at(i)[2])) for i in range(table.row_count)) == 400
         table.move_cursor(row=1)
         hv.load()
         await pilot.pause()
@@ -574,3 +574,116 @@ async def test_history_aggregate_shows_app_names_as_written(tmp_path):
                      and str(table.columns[list(table.columns)[1]].label) == "From")
         app.query_one("#hist-tabs", TabbedContent).active = "tab-rank-cpu"
         await _until(pilot, lambda: name in table.render_line(1).text)
+
+
+MARKUP_NAMES = ["[/]", "Foo[/b]", "[@click=app.quit]Evil[/]", "[$accent]Tint", "[B]Caps[/B]", "back\\"]
+
+
+def _table_text(table) -> str:
+    return "\n".join("".join(seg.text for seg in table.render_line(y)) for y in range(table.row_count + 1))
+
+
+async def test_live_tab_shows_markup_like_names_as_written(tmp_path):
+    from dataclasses import replace
+
+    from spike_log.collector import AppUsage
+    from spike_log.tui.live import LiveView
+
+    apps = [AppUsage(name, 50.0 - i, 100 * MB, 1, owner="me") for i, name in enumerate(MARKUP_NAMES)]
+    base = snap(1, apps=apps, by_owner=apps)
+    shot = replace(base, disks=[replace(base.disks[0], label="[/]")])
+    app = SpikeLogApp(store=Store(tmp_path / "h.db"))
+    async with app.run_test(size=(160, 50)) as pilot:
+        lv = app.query_one(LiveView)
+        lv.collector.sample = lambda: shot
+        lv.refresh_data()
+        await pilot.pause()
+        table = app.query_one("#live-apps")
+        await _until(pilot, lambda: table.row_count == len(MARKUP_NAMES))
+        shown = _table_text(table)
+        assert app.is_running, "a markup-like name ended the dashboard"
+        for name in MARKUP_NAMES:
+            assert name in shown, f"{name!r} not shown as written"
+        assert "[/]" in str(app.query_one("#live-disks").render()), "volume name not shown as written"
+
+
+async def test_stored_markup_like_names_are_shown_as_written(tmp_path):
+    from spike_log.collector import AppUsage
+    from spike_log.store import record_process_action
+    from spike_log.tui.app_history import AppHistoryScreen
+
+    st = Store(tmp_path / "h.db")
+    now = time.time()
+    apps = [AppUsage(name, 50.0, 100 * MB, 1) for name in MARKUP_NAMES]
+    for i in range(20):
+        st.add_snapshot(snap(now - 600 + i * 18, apps=apps), top_n=len(apps))
+    for start in (now - 400, now - 300):
+        sid = st.open_spike("app_cpu", "[/]", start, 90, [{"app": "[/]", "cpu": 90, "rss": 1, "kind": "cpu"}])
+        st.close_spike(sid, start + 50)
+    st.add_alert(now - 250, "app_cpu", "[/]", 90, 80, "[/]: 90% CPU (limit 80%)")
+    record_process_action(st.path, "Foo[/b]", "quit", [1], "[red]ended")
+    app = SpikeLogApp(store=st)
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.press("2")
+        await pilot.pause()
+        spikes = app.query_one("#spikes")
+        await _until(pilot, lambda: spikes.row_count == 2)
+        assert "[/]" in _table_text(spikes)
+        hv = app.query_one(HistoryView)
+        hv.move_cursor(0)
+        assert "[@click=app.quit]Evil[/]" in str(app.query_one("#hist-detail").render())
+        spikes.focus()
+        await _until(pilot, lambda: spikes.has_focus)
+        await pilot.press("down")
+        await _until(pilot, lambda: "Apps at the peak" in str(app.query_one("#hist-detail").render()))
+        assert "App CPU — [/]" in str(app.query_one("#hist-detail").render())
+        from textual.widgets import TabbedContent
+
+        app.query_one("#hist-tabs", TabbedContent).active = "tab-rank-cpu"
+        rank = app.query_one("#rank-cpu")
+        await _until(pilot, lambda: rank.row_count == len(MARKUP_NAMES) and "Foo[/b]" in _table_text(rank))
+        ranking = _table_text(rank)
+        for name in MARKUP_NAMES:
+            assert name in ranking, f"{name!r} not shown as written in the ranking"
+        await pilot.press("3")
+        await pilot.pause()
+        alerts = _table_text(app.query_one("#alerts-table"))
+        assert "[/]: 90% CPU" in alerts and "Foo[/b]" in alerts and "[red]ended" in alerts
+        app.open_app_history("[@click=app.quit]Evil[/]")
+        await _until(pilot, lambda: isinstance(app.screen, AppHistoryScreen))
+        await pilot.pause()
+        assert "[@click=app.quit]Evil[/]" in str(app.screen.query_one("#ah-title").render())
+        assert app.is_running, "a stored markup-like name ended the dashboard"
+
+
+async def test_quit_dialog_shows_command_lines_as_written(tmp_path, monkeypatch):
+    from spike_log import proccontrol
+    from spike_log.tui.quit_dialog import QuitDialog
+
+    name = "[$accent]Tint"
+    procs = [proccontrol.Proc(901, 0.0, "a", "a [#000000 on #000000]", own=True, main=False),
+             proccontrol.Proc(902, 0.0, "b", "b [@click=app.quit]x[/]", own=True, main=False),
+             proccontrol.Proc(903, 0.0, "c", "c", own=False, main=False)]
+    monkeypatch.setattr(proccontrol, "plan", lambda app_name: proccontrol.Plan(app_name, procs))
+    app = SpikeLogApp(store=Store(tmp_path / "h.db"))
+    async with app.run_test(size=(160, 50)) as pilot:
+        app.open_quit_dialog(name, "CPU [/]")
+        await _until(pilot, lambda: isinstance(app.screen, QuitDialog) and app.screen.stage == "confirm")
+        text = str(app.screen.query_one("#quit-text").render())
+        assert "a [#000000 on #000000]" in text and "b [@click=app.quit]x[/]" in text
+        assert "902" in text and f"1 process of {name} run as another user" in text, \
+            "a command line hid the lines after it"
+        assert "CPU [/]" in text
+        await pilot.press("escape")
+        await _until(pilot, lambda: not isinstance(app.screen, QuitDialog))
+
+
+async def test_settings_shows_markup_like_input_in_its_error(tmp_path):
+    app = SpikeLogApp(store=Store(tmp_path / "h.db"))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        app.query_one("#live_interval").value = "[/]"
+        app.query_one("#save").press()
+        await pilot.pause()
+        assert "'[/]' is not a number" in str(app.query_one("#settings-msg").render())

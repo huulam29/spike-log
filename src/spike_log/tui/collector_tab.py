@@ -6,6 +6,7 @@ import time
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
+from textual.content import Content
 from textual.widgets import Button, Label, Static, Switch
 
 from .. import __version__, control, guard
@@ -184,9 +185,10 @@ class CollectorView(VerticalScroll):
     def _set_controls(self, enabled: bool, msg: str) -> None:
         for wid in ("#mb-start", "#mb-stop", "#mb-login"):
             self.query_one(wid).disabled = not enabled
-        self.query_one("#mb-msg", Static).update(f"[dim]{msg}[/]")
+        self.query_one("#mb-msg", Static).update(Content.from_markup("[dim]$msg[/]", msg=msg))
 
     def _done(self, ok: bool, msg: str) -> None:
         self.query_one("#mb-login").disabled = False
-        self.query_one("#mb-msg", Static).update(f"[green]{msg}[/]" if ok else f"[red]{msg}[/]")
+        self.query_one("#mb-msg", Static).update(
+            Content.from_markup("[green]$msg[/]" if ok else "[red]$msg[/]", msg=msg))
         self.refresh_status()

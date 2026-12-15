@@ -15,6 +15,16 @@ Versions and releases: docs/guides/releasing.md.
   for every app and hour or day, how often it was in the top apps, the spikes that named it, and its peak
   and average CPU and memory.
 
+### Fixed
+
+- The Settings tab's "is not a number" message appears for any input, square brackets included.
+
+### Security
+
+- The dashboard shows app, process and disk names exactly as written, square brackets included, so a
+  crafted name, such as another user's program or a downloaded disk image, can't close the dashboard or
+  change what the Quit dialog lists.
+
 ## [0.5.0] - 2026-12-14
 
 ### Changed

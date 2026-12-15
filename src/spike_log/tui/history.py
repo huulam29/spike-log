@@ -3,16 +3,16 @@ from __future__ import annotations
 
 import time
 
-from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.content import Content
 from textual.widgets import DataTable, Select, Static, TabbedContent, TabPane
 from textual_plotext import PlotextPlot
 
 from ..alerts import RULE_LABELS
 from ..store import Spike, Store
-from .common import fmt_bytes, fmt_duration, fmt_ts, refill
+from .common import fmt_bytes, fmt_duration, fmt_ts, lines, refill
 
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 7 * 86400)]
 AGGREGATES = [("Aggregate: off", 0), ("Aggregate: 1 hour", 3600), ("Aggregate: 1 day", 86400)]
@@ -53,17 +53,17 @@ def _bucket_max(rows, n: int, cols: tuple[str, ...]) -> list[tuple]:
     return out
 
 
-def _apps_text(apps: list[dict]) -> str:
+def _apps_text(apps: list[dict]) -> Content:
     cpu = [a for a in apps if a.get("kind") == "cpu"]
     mem = [a for a in apps if a.get("kind") == "mem"]
-    lines = []
+    parts: list[Content | str] = []
     if cpu:
-        lines.append("[b]Top CPU[/]")
-        lines += [f"  {a['app'][:28]:28} {a['cpu']:6.1f}%" for a in cpu]
+        parts.append(Content.from_markup("[b]Top CPU[/]"))
+        parts += [f"  {a['app'][:28]:28} {a['cpu']:6.1f}%" for a in cpu]
     if mem:
-        lines.append("[b]Top memory[/]")
-        lines += [f"  {a['app'][:28]:28} {fmt_bytes(a['rss']):>8}" for a in mem]
-    return "\n".join(lines) or "No app data recorded."
+        parts.append(Content.from_markup("[b]Top memory[/]"))
+        parts += [f"  {a['app'][:28]:28} {fmt_bytes(a['rss']):>8}" for a in mem]
+    return lines(*parts) if parts else Content("No app data recorded.")
 
 
 class HistoryView(Vertical):
@@ -247,11 +247,10 @@ class HistoryView(Vertical):
         self._draw()
         ts, cpu, mem = self.points[self.cursor]
         apps = [dict(r) for r in self.store.apps_at(ts)]
-        self._detail(
-            f"[b]{fmt_ts(ts)}[/]\nCPU {cpu:.0f}%   Memory {mem:.0f}%\n\n{_apps_text(apps)}"
-        )
+        self._detail(lines(Content.from_markup(f"[b]{fmt_ts(ts)}[/]"), f"CPU {cpu:.0f}%   Memory {mem:.0f}%", "",
+                           _apps_text(apps)))
 
-    def _detail(self, text: str) -> None:
+    def _detail(self, text: Content | str) -> None:
         self.query_one("#hist-detail", Static).update(text)
 
     def _load_spikes(self, since: float) -> None:
@@ -291,7 +290,7 @@ class HistoryView(Vertical):
         fmt = "%a %d %b %H:00" if self.aggregate < 86400 else "%a %d %b"
         rows = self.store.app_buckets(since, kind, self.aggregate, offset)
         refill(table, [(f"{int(r['bucket'])}:{r['app']}",
-                        (Text(r["app"]), time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
+                        (r["app"], time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
                          str(r["spikes"]), f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}",
                          fmt_bytes(r["peak_rss"]), fmt_bytes(r["avg_rss"])))
                        for r in rows])
@@ -319,10 +318,10 @@ class HistoryView(Vertical):
             if sp is None:
                 return
             end = fmt_ts(sp.end_ts) if sp.end_ts else "ongoing"
-            text = (f"[b]{RULE_LABELS.get(sp.rule, sp.rule)} — {sp.scope}[/]\n"
-                    f"From {fmt_ts(sp.start_ts)}\nTo   {end}\nPeak {self._fmt_value(sp.rule, sp.peak)}\n\n"
-                    f"[b]Apps at the peak[/]\n" + _apps_text(sp.top_apps))
-            self._detail(text)
+            self._detail(lines(
+                Content.from_markup("[b]$title[/]", title=f"{RULE_LABELS.get(sp.rule, sp.rule)} — {sp.scope}"),
+                f"From {fmt_ts(sp.start_ts)}", f"To   {end}", f"Peak {self._fmt_value(sp.rule, sp.peak)}", "",
+                Content.from_markup("[b]Apps at the peak[/]"), _apps_text(sp.top_apps)))
             self._cursor_to(sp.start_ts)
 
     def _cursor_to(self, ts: float) -> None:
