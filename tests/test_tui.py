@@ -536,7 +536,7 @@ async def test_history_aggregate_toggle(tmp_path):
         assert table.row_count >= 2
         assert app.query_one("#hist-agg").value == 3600
         first = table.get_row_at(0)
-        assert first[0] in ("Safari", "Xcode") and int(first[2]) > 0
+        assert str(first[0]) in ("Safari", "Xcode") and int(first[2]) > 0
         await pilot.press("a")
         await _until(pilot, lambda: hv.aggregate == 86400)
         assert table.row_count in (2, 4)
@@ -553,3 +553,24 @@ async def test_history_aggregate_toggle(tmp_path):
         app.query_one("#hist-agg").value = 0
         await _until(pilot, lambda: hv.aggregate == 0 and table.row_count == 2)
         assert str(table.columns[list(table.columns)[-1]].label) == "Times in top"
+
+
+async def test_history_aggregate_shows_app_names_as_written(tmp_path):
+    from textual.widgets import TabbedContent
+
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    name = "[red]Evil[/] [link=x]app[/link]"
+    st.add_snapshot(snap(time.time() - 60, apps=[AppUsage(name, 50.0, MB, 1)]), top_n=5)
+    app = SpikeLogApp(store=st)
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.press("2")
+        hv = app.query_one(HistoryView)
+        table = app.query_one("#rank-cpu")
+        await _until(pilot, lambda: table.row_count == 1)
+        hv.query_one("#hist-agg").value = 3600
+        await _until(pilot, lambda: hv.aggregate == 3600 and table.row_count == 1
+                     and str(table.columns[list(table.columns)[1]].label) == "From")
+        app.query_one("#hist-tabs", TabbedContent).active = "tab-rank-cpu"
+        await _until(pilot, lambda: name in table.render_line(1).text)

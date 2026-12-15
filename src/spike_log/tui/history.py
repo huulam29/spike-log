@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -290,7 +291,7 @@ class HistoryView(Vertical):
         fmt = "%a %d %b %H:00" if self.aggregate < 86400 else "%a %d %b"
         rows = self.store.app_buckets(since, kind, self.aggregate, offset)
         refill(table, [(f"{int(r['bucket'])}:{r['app']}",
-                        (r["app"], time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
+                        (Text(r["app"]), time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
                          str(r["spikes"]), f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}",
                          fmt_bytes(r["peak_rss"]), fmt_bytes(r["avg_rss"])))
                        for r in rows])
