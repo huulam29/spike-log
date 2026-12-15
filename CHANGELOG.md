@@ -14,6 +14,8 @@ Versions and releases: docs/guides/releasing.md.
 - **Filter apps by name** in the dashboard's Live and History tabs: press **/**, type part of a name, and
   only matching apps, spikes and rankings are shown; **Esc** shows everything again.
 
+## [0.5.1] - 2026-12-15
+
 ### Security
 
 - The dashboard shows app, process and disk names exactly as written, square brackets included, so a
@@ -275,7 +277,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/huulam29/spike-log/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/huulam29/spike-log/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.4.3
