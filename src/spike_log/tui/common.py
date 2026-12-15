@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import time
 
+from rich.text import Text
+from textual.content import Content
+
 GB = 1024**3
 MB = 1024**2
 
@@ -33,6 +36,16 @@ def bar(pct: float, width: int = 30) -> str:
     return f"[{colour}]{'█' * filled}[/][dim]{'░' * (width - filled)}[/]"
 
 
+def plain(value):
+    """A table cell or label shown exactly as written, never read as markup (D-055)."""
+    return Text(value) if isinstance(value, str) else value
+
+
+def lines(*parts: Content | str) -> Content:
+    """Parts on separate lines: a str part is plain text, a Content part keeps its markup (D-055)."""
+    return Content("\n").join(parts)
+
+
 def refill(table, rows: list[tuple[str, tuple]]) -> bool:
     """Replace a DataTable's rows without moving what the user is looking at (D-030)."""
     if getattr(table, "_spike_log_rows", None) == rows:
@@ -46,7 +59,7 @@ def refill(table, rows: list[tuple[str, tuple]]) -> bool:
     scroll_y = table.scroll_y
     table.clear()
     for key, cells in rows:
-        table.add_row(*cells, key=key)
+        table.add_row(*(plain(c) for c in cells), key=key)
     table._spike_log_rows = rows
     table.call_after_refresh(table.scroll_to, y=scroll_y, animate=False)
     if selected is not None:

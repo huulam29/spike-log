@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.containers import Grid, Horizontal, VerticalScroll
+from textual.content import Content
 from textual.widgets import Button, Input, Label, Select, Static, Switch
 
 from .. import config as config_mod
@@ -143,7 +144,7 @@ class SettingsView(VerticalScroll):
             if problems:
                 raise ValueError("; ".join(problems))
         except ValueError as exc:
-            msg.update(f"[red]Not saved. {exc}[/]")
+            msg.update(Content.from_markup("[red]Not saved. $why[/]", why=str(exc)))
             return
         for name in RULE_NAMES:
             r = getattr(cfg.alerts, name)

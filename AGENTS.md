@@ -88,6 +88,8 @@ in [docs/guides/development.md](docs/guides/development.md).
   monitor thread; AppKit calls from it go through `PyObjCTools.AppHelper.callAfter`.
 - **Notify first, then write** (P3, D-014).
 - **Dashboard tables keep their place** (D-030): refresh them with `tui/common.py`'s `refill()`.
+- **Outside text is never markup** (D-055): names, command lines and errors go in as `Text`, `$` template
+  variables or `markup=False`.
 - **Settings** are validated against `config.LIMITS` (D-028); add a limit for any new number.
 - **Quitting apps** always goes through the confirmation in the UI (P2, ARCHITECTURE.md §6.1).
 - **Lint exceptions** are a bare `# noqa: CODE` plus a line in D-002; the rule list changes only when

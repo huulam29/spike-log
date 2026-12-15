@@ -9,6 +9,16 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Security
+
+- The dashboard shows app, process and disk names exactly as written, square brackets included, so a
+  crafted name, such as another user's program or a downloaded disk image, can't close the dashboard or
+  change what the Quit dialog lists.
+
+### Fixed
+
+- The Settings tab's "is not a number" message appears for any input, square brackets included.
+
 ## [0.5.0] - 2026-12-14
 
 ### Changed
