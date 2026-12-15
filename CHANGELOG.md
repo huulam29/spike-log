@@ -15,15 +15,17 @@ Versions and releases: docs/guides/releasing.md.
   for every app and hour or day, how often it was in the top apps, the spikes that named it, and its peak
   and average CPU and memory.
 
-### Fixed
-
-- The Settings tab's "is not a number" message appears for any input, square brackets included.
+## [0.5.1] - 2026-12-15
 
 ### Security
 
 - The dashboard shows app, process and disk names exactly as written, square brackets included, so a
   crafted name, such as another user's program or a downloaded disk image, can't close the dashboard or
   change what the Quit dialog lists.
+
+### Fixed
+
+- The Settings tab's "is not a number" message appears for any input, square brackets included.
 
 ## [0.5.0] - 2026-12-14
 
@@ -276,7 +278,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/huulam29/spike-log/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/huulam29/spike-log/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.4.3
