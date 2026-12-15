@@ -9,6 +9,8 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-15
+
 ### Added
 
 - The History tab can aggregate each app per hour or per day: press **a** or pick **Aggregate** to see,
@@ -278,7 +280,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/huulam29/spike-log/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/huulam29/spike-log/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/huulam29/spike-log/compare/v0.4.3...v0.4.4
