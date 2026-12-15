@@ -506,3 +506,15 @@ the Quit dialog's list of processes (P2). So text from outside spike-log never g
 
 Escaping with `textual.markup.escape` was rejected: it leaves `[$variable]`, uppercase tags and trailing
 backslashes to be read as markup.
+
+### D-056: History can aggregate each app per hour or per day
+Seven days of app rankings hide when an app was busy. The History tab's Aggregate choice (off, 1 hour,
+1 day; key **a**) turns both ranking tables into one row per app and time bucket, with its samples in the
+top list, the spikes that named it, and peak and average CPU and memory. Off shows the rankings as before.
+The grouping is one SQL query over the indexed `app_samples` rows (P1), not Python per row; over a full
+seven days it costs about what the ranking query does, and it runs only in the dashboard while Aggregate
+is on. Buckets start on the local hour or midnight: the query shifts timestamps by the current UTC
+offset, so a bucket next to a daylight saving change can be an hour off, which is accepted for a summary.
+A spike counts in the bucket where it started, for each app in its top list and, for per-app rules, its
+app. Rows are capped at 1,000, newest bucket first. The choice is not saved: it is a view, not a
+setting, and the dashboard opens with it off.
