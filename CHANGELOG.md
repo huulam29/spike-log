@@ -9,6 +9,20 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Changed
+
+- The menu bar menu's last item reads **Quit Stat Collector**: it stops the Stat Collector and leaves the
+  dashboard open.
+
+### Fixed
+
+- Release notes list every version since the last release, so features from versions that were never
+  released on their own (such as 0.4.1's alert card timing) appear in them.
+- The upgrade command in the usage guide names the formula in full, so copies installed before Homebrew
+  required trust upgrade too: `brew update && brew upgrade huulam29/spike-log/spike-log`.
+
 ## [0.4.4] - 2026-12-14
 
 ### Fixed
@@ -246,7 +260,8 @@ Versions and releases: docs/guides/releasing.md.
 - CI: tests and lint on macOS, shell script checks, dependency vulnerability audit, and a full
   Homebrew install check; Dependabot updates.
 
-[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/huulam29/spike-log/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/huulam29/spike-log/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/huulam29/spike-log/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/huulam29/spike-log/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/huulam29/spike-log/compare/v0.4.1...v0.4.2

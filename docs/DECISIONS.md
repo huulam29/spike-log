@@ -347,7 +347,8 @@ Newer Homebrew versions refuse to load a formula from a third-party tap until th
 huulam29/spike-log/spike-log` trusts that one formula by itself, as `brew trust --formula` would, and not
 anything added to the tap later: the narrowest grant, without a separate `brew trust` step, and older
 Homebrew versions without `brew trust` accept it too. The README, the usage guide and the post-release
-install check all use it. The `brew tap` line with the URL stays because the repository is not named
+install check all use it, and the upgrade line names the formula in full too: a copy installed before
+Homebrew required trust has no trust entry, and `brew upgrade spike-log` would refuse to load it. The `brew tap` line with the URL stays because the repository is not named
 `homebrew-spike-log`, so Homebrew cannot find the tap from the short name. The pre-release Homebrew check
 installs from a local tap made with `brew tap-new`, which Homebrew trusts already, so it never saw this.
 
@@ -463,14 +464,15 @@ treated the menu bar app as an ordinary app, with a "Python" icon in the Dock wh
 spike-log. Python from uv, used by a git checkout, has no bundle and never showed one. The menu bar app
 sets the accessory activation policy before it starts, as an `LSUIElement` app would: no Dock icon, no app
 switcher entry, and its menu bar item, cards and menus work as before. It is set in code because spike-log
-has no app bundle of its own to carry an `Info.plist`. Stop it from its menu's Quit spike-log, `spike-log
+has no app bundle of its own to carry an `Info.plist`. Stop it from its menu's Quit Stat Collector, `spike-log
 stop` or the dashboard's Menu bar tab.
 
 ### D-052: The background process is called the Stat Collector
 Decided with the owner. "Menu bar app" named where the process shows itself, not what it does, and read
 as the whole of spike-log, so people could not tell it from the dashboard. Everything people see calls it
 the **Stat Collector**: the dashboard tab (key 5), `spike-log status`, command help, messages and the
-guides. The menu bar item, its menu and the alert cards are its user interface and keep their names. Code
+guides. The menu bar item, its menu and the alert cards are its user interface; the menu's last item reads Quit
+Stat Collector, since quitting it leaves the dashboard open. Code
 keeps its names (`daemon`, `Monitor`, `run_menubar`), and so do the `spike-log daemon` command, the
 launchd label and files on disk, so existing installs and login items keep working. Earlier decisions
 and changelog sections say "menu bar app" for the same thing.
@@ -482,3 +484,11 @@ even though spike-log is never the active app. When the pointer leaves, the card
 again rather than what was left, so a card just read never vanishes a moment later. The timer is added
 to the main run loop's common modes, not only the default mode, because the default mode does not run
 while a menu is open: with the spike-log menu open, timed cards would otherwise wait until it closed.
+
+### D-054: Release notes cover every version since the last release
+Every merge gets a version but only some are released (D-036), so a release's own changelog section can
+hold only the last few changes: 0.5.0's notes would have left out the alert card timing of 0.4.1 and the
+Dock fix of 0.4.2, which no release had published. The release job finds the latest release tag before
+it (`git describe`) and publishes every section after it, newest first, each under its version, as the
+GitHub release notes and the tag message. With no unreleased versions in between, the notes are the
+version's section alone, as before. The changelog keeps one section per version.

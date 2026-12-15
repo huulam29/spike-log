@@ -121,7 +121,7 @@ brew install huulam29/spike-log/spike-log
 
 - Needs current Command Line Tools: Software Update, or `xcode-select --install`.
 
-- Upgrade: `brew update && brew upgrade spike-log`, then `spike-log stop && spike-log start`.
+- Upgrade: `brew update && brew upgrade huulam29/spike-log/spike-log`, then `spike-log stop && spike-log start`.
 - Homebrew does not start the Stat Collector: run `spike-log start`, and `spike-log install-agent` to
   start it at login.
 

@@ -96,3 +96,23 @@ def test_formula_installs_a_released_version():
     assert released <= tuple(map(int, version.split(".")))
     assert changelog.section((ROOT / "CHANGELOG.md").read_text(), ".".join(map(str, released)))
     assert "sha256" not in formula, "a git tag needs no checksum"
+
+
+def _three_versions() -> str:
+    doc, _ = changelog.release(DOC, "0.1.0", "2026-12-11", REPO)
+    for version, entry in (("0.1.1", "### Fixed\n\n- A bug."), ("0.2.0", "### Changed\n\n- A rename.")):
+        doc = doc.replace("## [Unreleased]\n", f"## [Unreleased]\n\n{entry}\n", 1)
+        doc, _ = changelog.release(doc, version, "2027-01-05", REPO)
+    return doc
+
+
+def test_notes_since_the_last_release_cover_every_unreleased_version():
+    notes = changelog.notes_since(_three_versions(), "0.2.0", "0.1.0")
+    assert notes == "## 0.2.0\n\n#### Changed\n\n- A rename.\n\n## 0.1.1\n\n#### Fixed\n\n- A bug."
+
+
+def test_notes_since_the_previous_version_are_that_section_alone():
+    doc = _three_versions()
+    assert changelog.notes_since(doc, "0.2.0", "0.1.1") == "### Changed\n\n- A rename."
+    assert changelog.notes_since(doc, "0.3.0", "0.1.0") is None
+    assert changelog.main(["notes", "0.2.0", "--until", "0.1.0"]) == 2
