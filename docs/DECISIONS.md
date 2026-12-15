@@ -493,7 +493,7 @@ it (`git describe`) and publishes every section after it, newest first, each und
 GitHub release notes and the tag message. With no unreleased versions in between, the notes are the
 version's section alone, as before. The changelog keeps one section per version.
 
-### D-055: History can aggregate each app per hour or per day
+### D-056: History can aggregate each app per hour or per day
 Seven days of app rankings hide when an app was busy. The History tab's Aggregate choice (off, 1 hour,
 1 day; key **a**) turns both ranking tables into one row per app and time bucket, with its samples in the
 top list, the spikes that named it, and peak and average CPU and memory. Off shows the rankings as before.

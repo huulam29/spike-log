@@ -246,7 +246,7 @@ class Store:
 
     def app_buckets(self, since: float, kind: str, bucket: int, utc_offset: int = 0,
                     limit: int = 1000) -> list[sqlite3.Row]:
-        """Per app and local time bucket: top-list samples, spikes, peak and average (D-055)."""
+        """Per app and local time bucket: top-list samples, spikes, peak and average (D-056)."""
         order = "peak_cpu" if kind == "cpu" else "peak_rss"
         return self.db.execute(
             f"""WITH agg AS (
