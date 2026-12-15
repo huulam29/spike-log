@@ -157,3 +157,27 @@ def test_a_damaged_database_reads_as_empty_history_without_being_moved(tmp_path)
     good = tmp_path / "g.db"
     Store(good).close()
     assert Store(good, readonly=True).damaged is None
+
+
+def test_app_buckets_group_by_local_hour_and_day(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    base = 36_000.0 * 100
+    for ts, cpu in ((base + 60, 10.0), (base + 1800, 30.0), (base + 3600 + 5, 50.0)):
+        st.add_snapshot(snap(ts, apps=[AppUsage("Safari", cpu, 1024**3, 1)]), top_n=5)
+    sid = st.open_spike("cpu", "system", base + 900, 90.0, [{"app": "Safari", "cpu": 30, "rss": 1, "kind": "cpu"}])
+    st.close_spike(sid, base + 1000)
+    st.open_spike("app_cpu", "Safari", base + 1200, 99.0, [])
+    st.add_snapshot(snap(base - 7200, apps=[AppUsage("Old", 1.0, 1, 1)]), top_n=5)
+
+    hours = st.app_buckets(base, "cpu", 3600)
+    assert [(r["app"], r["bucket"], r["samples"], r["spikes"]) for r in hours] == [
+        ("Safari", base + 3600, 1, 0), ("Safari", base, 2, 2)]
+    assert hours[1]["peak_cpu"] == 30.0 and hours[1]["avg_cpu"] == 20.0
+
+    shifted = st.app_buckets(base, "cpu", 3600, utc_offset=1800)
+    assert [(r["bucket"], r["samples"]) for r in shifted] == [(base + 1800, 2), (base - 1800, 1)]
+
+    days = st.app_buckets(0, "cpu", 86400)
+    assert {r["app"]: r["samples"] for r in days} == {"Safari": 3, "Old": 1}

@@ -516,3 +516,40 @@ async def test_dashboard_opens_on_a_damaged_history_file():
             await pilot.press(key)
             await pilot.pause()
         assert app.query_one("#alerts-table").row_count == 0
+
+
+async def test_history_aggregate_toggle(tmp_path):
+    from textual.widgets import TabbedContent
+
+    from spike_log.tui.app_history import AppHistoryScreen
+
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.press("2")
+        hv = app.query_one(HistoryView)
+        table = app.query_one("#rank-cpu")
+        await _until(pilot, lambda: table.row_count == 2)
+        app.query_one("#hist-tabs", TabbedContent).active = "tab-rank-cpu"
+        table.focus()
+        await pilot.press("a")
+        await _until(pilot, lambda: hv.aggregate == 3600 and "From" in str(table.columns[list(table.columns)[1]].label))
+        assert table.row_count >= 2
+        assert app.query_one("#hist-agg").value == 3600
+        first = table.get_row_at(0)
+        assert first[0] in ("Safari", "Xcode") and int(first[2]) > 0
+        await pilot.press("a")
+        await _until(pilot, lambda: hv.aggregate == 86400)
+        assert table.row_count in (2, 4)
+        assert sum(int(table.get_row_at(i)[2]) for i in range(table.row_count)) == 400
+        table.move_cursor(row=1)
+        hv.load()
+        await pilot.pause()
+        assert table.cursor_row == 1
+        await pilot.press("enter")
+        await _until(pilot, lambda: isinstance(app.screen, AppHistoryScreen))
+        assert app.screen.app_name in ("Safari", "Xcode")
+        await pilot.press("escape")
+        await _until(pilot, lambda: not isinstance(app.screen, AppHistoryScreen))
+        app.query_one("#hist-agg").value = 0
+        await _until(pilot, lambda: hv.aggregate == 0 and table.row_count == 2)
+        assert str(table.columns[list(table.columns)[-1]].label) == "Times in top"

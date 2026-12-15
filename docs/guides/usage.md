@@ -19,7 +19,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | Tab | Shows |
 |---|---|
 | **Live** | Gauges, disks, every app by CPU or memory, one row per app and user |
-| **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings |
+| **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings, whole or per hour or day |
 | **Alerts** | Alerts and quits of the last 7 days |
 | **Settings** | Every rule and setting, checked before saving |
 | **Stat Collector** | Whether the Stat Collector runs, Start / Stop, start at login, spike-log's own use |
@@ -30,6 +30,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **q** | Anywhere | Quit the dashboard |
 | **s** | Live | Sort by CPU or memory |
 | **r** | Live | Hide or show the apps that run as root |
+| **a** | History | Aggregate the app rankings: off, per hour, per day (also the Aggregate picker) |
 | **Enter** | An app in Live, a History ranking, a per-app spike | Open that app's history: 1h to 7d, averages, peaks, its spikes |
 | **Esc** | An app's history | Go back |
 | **←** / **→**, with shift ×10 | History chart | Move the time cursor; Details shows the top apps then |

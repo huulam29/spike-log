@@ -244,6 +244,32 @@ class Store:
             (since, kind),
         ).fetchall()
 
+    def app_buckets(self, since: float, kind: str, bucket: int, utc_offset: int = 0,
+                    limit: int = 1000) -> list[sqlite3.Row]:
+        """Per app and local time bucket: top-list samples, spikes, peak and average (D-055)."""
+        order = "peak_cpu" if kind == "cpu" else "peak_rss"
+        return self.db.execute(
+            f"""WITH agg AS (
+                    SELECT app, CAST((ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
+                           COUNT(*) AS samples, AVG(cpu) AS avg_cpu, MAX(cpu) AS peak_cpu,
+                           AVG(rss) AS avg_rss, MAX(rss) AS peak_rss
+                    FROM app_samples WHERE ts>=:since AND kind=:kind GROUP BY app, bucket),
+                spike_apps AS (
+                    SELECT s.id, CAST((s.start_ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
+                           json_extract(j.value, '$.app') AS app
+                    FROM spikes s, json_each(CASE WHEN json_valid(s.top_apps) THEN s.top_apps ELSE '[]' END) j
+                    WHERE s.start_ts>=:since
+                    UNION
+                    SELECT id, CAST((start_ts + :off) / :size AS INTEGER) * :size - :off, scope
+                    FROM spikes WHERE start_ts>=:since AND rule LIKE 'app\\_%' ESCAPE '\\'),
+                spike_counts AS (
+                    SELECT app, bucket, COUNT(DISTINCT id) AS spikes FROM spike_apps GROUP BY app, bucket)
+                SELECT agg.*, COALESCE(spike_counts.spikes, 0) AS spikes
+                FROM agg LEFT JOIN spike_counts USING (app, bucket)
+                ORDER BY agg.bucket DESC, agg.{order} DESC LIMIT :limit""",  # noqa: S608
+            {"since": since, "kind": kind, "size": bucket, "off": utc_offset, "limit": limit},
+        ).fetchall()
+
     def spikes(self, since: float) -> list[Spike]:
         rows = self.db.execute(
             "SELECT * FROM spikes WHERE start_ts>=? ORDER BY start_ts DESC", (since,)

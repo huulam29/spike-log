@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- The History tab can aggregate each app per hour or per day: press **a** or pick **Aggregate** to see,
+  for every app and hour or day, how often it was in the top apps, the spikes that named it, and its peak
+  and average CPU and memory.
+
 ## [0.5.0] - 2026-12-14
 
 ### Changed
