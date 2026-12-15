@@ -9,11 +9,11 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.content import Content
 from textual.coordinate import Coordinate
-from textual.widgets import DataTable, Label, Sparkline, Static
+from textual.widgets import DataTable, Input, Label, Sparkline, Static
 
 from .. import mempressure
 from ..collector import Collector, Snapshot
-from .common import bar, fmt_bytes, lines, plain, set_column_label
+from .common import AppFilter, bar, fmt_bytes, lines, plain, set_column_label
 
 INTERVAL_SECONDS = 2.0
 HISTORY = int(5 * 60 / INTERVAL_SECONDS)
@@ -25,7 +25,8 @@ ROOT = "root"
 
 class LiveView(Vertical):
     BINDINGS = [Binding("s", "toggle_sort", "Sort CPU/Mem"), Binding("k", "kill_app", "Kill-it"),
-                Binding("r", "toggle_root", "Root apps on/off")]
+                Binding("r", "toggle_root", "Root apps on/off"),
+                Binding("escape", "clear_filter", "Clear filter", show=False)]
 
     DEFAULT_CSS = """
     LiveView { padding: 0 1; }
@@ -47,6 +48,8 @@ class LiveView(Vertical):
         self.show_root = True
         self._shown: list[tuple[str, ...]] = []
         self._texts: dict[str, Content | str] = {}
+        self.needle = ""
+        self._snap: Snapshot | None = None
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="live-top"):
@@ -56,6 +59,7 @@ class LiveView(Vertical):
         yield Sparkline(list(self.cpu_hist), id="cpu-spark")
         yield Label("Memory used, last 5 minutes", classes="spark-label")
         yield Sparkline(list(self.mem_hist), id="mem-spark")
+        yield AppFilter("live-filter")
         yield DataTable(id="live-apps", cursor_type="row", zebra_stripes=True)
 
     def on_mount(self) -> None:
@@ -85,6 +89,26 @@ class LiveView(Vertical):
         self.show_root = not self.show_root
         self.refresh_data()
 
+    def focus_filter(self) -> None:
+        self.query_one(AppFilter).focus()
+
+    def action_clear_filter(self) -> None:
+        self.query_one(AppFilter).clear()
+        self.query_one("#live-apps", DataTable).focus()
+
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        return action != "clear_filter" or bool(self.query_one(AppFilter).value)
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        event.stop()
+        self.needle = self.query_one(AppFilter).needle
+        if self._snap is not None:
+            self._render_apps(self._snap)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        self.query_one("#live-apps", DataTable).focus()
+
     def _show_sort(self) -> None:
         """Mark the column the table is sorted by: bold, with ▼ (highest first)."""
         table = self.query_one("#live-apps", DataTable)
@@ -93,7 +117,7 @@ class LiveView(Vertical):
             set_column_label(table, key, text)
 
     def refresh_data(self) -> None:
-        snap = self.collector.sample()
+        snap = self._snap = self.collector.sample()
         self.cpu_hist.append(snap.cpu)
         self.mem_hist.append(snap.mem_percent)
         self._render_summary(snap)
@@ -136,6 +160,8 @@ class LiveView(Vertical):
         follow = (self._shown[table.cursor_row][:2]
                   if table.has_focus and 0 <= table.cursor_row < len(self._shown) else None)
         apps = [a for a in s.by_owner if self.show_root or a.owner != ROOT]
+        if self.needle:
+            apps = [a for a in apps if self.needle in a.name.casefold()]
         apps.sort(key=(lambda a: a.cpu) if self.sort_by == "cpu" else (lambda a: a.rss), reverse=True)
         rows = [(a.name, a.owner or "—", f"{a.cpu:.1f}", fmt_bytes(a.rss), str(a.procs))
                 for a in apps[:ROWS]]
@@ -159,8 +185,10 @@ class LiveView(Vertical):
             if idx is not None:
                 table.move_cursor(row=idx, animate=False)
         root = "" if self.show_root else ", root hidden"
+        if self.needle:
+            root += f", {len(apps)} matching the filter"
         title = (f"Apps by {'CPU' if self.sort_by == 'cpu' else 'memory'}{root} "
                  "(s: sort by CPU/memory, r: root apps on/off, Enter: history of the selected app, "
-                 "k: kill it)")
+                 "k: kill it, /: filter)")
         if table.border_title != title:
             table.border_title = title

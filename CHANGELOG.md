@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Filter apps by name** in the dashboard's Live and History tabs: press **/**, type part of a name, and
+  only matching apps, spikes and rankings are shown; **Esc** shows everything again.
+
 ### Security
 
 - The dashboard shows app, process and disk names exactly as written, square brackets included, so a

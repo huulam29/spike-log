@@ -629,3 +629,87 @@ async def test_settings_shows_markup_like_input_in_its_error(tmp_path):
         app.query_one("#save").press()
         await pilot.pause()
         assert "'[/]' is not a number" in str(app.query_one("#settings-msg").render())
+
+
+async def test_live_filter_narrows_the_app_table(tmp_path):
+    from textual.widgets import TabbedContent
+
+    from spike_log.collector import AppUsage
+    from spike_log.tui.live import LiveView
+
+    apps = [AppUsage("Safari", 30.0, 100 * MB, 1), AppUsage("Xcode", 20.0, 100 * MB, 1),
+            AppUsage("Safari Web Content", 10.0, 100 * MB, 1)]
+    app = SpikeLogApp(store=Store(tmp_path / "h.db"))
+    async with app.run_test(size=(160, 50)) as pilot:
+        lv = app.query_one(LiveView)
+        lv.collector.sample = lambda: snap(1, apps=apps)
+        lv.refresh_data()
+        table = app.query_one("#live-apps")
+        box = app.query_one("#live-filter")
+        await _until(pilot, lambda: table.row_count == 3)
+        table.focus()
+        await _until(pilot, lambda: table.has_focus)
+        await pilot.press("slash")
+        await _until(pilot, lambda: box.has_focus)
+        await pilot.press(*"SAFARI")
+        await _until(pilot, lambda: table.row_count == 2)
+        assert [r[0] for r in lv._shown] == ["Safari", "Safari Web Content"]
+        assert "2 matching the filter" in str(table.border_title)
+        lv.refresh_data()
+        await pilot.pause()
+        assert [r[0] for r in lv._shown] == ["Safari", "Safari Web Content"], "a tick dropped the filter"
+        await pilot.press("enter")
+        await _until(pilot, lambda: table.has_focus)
+        await pilot.press("escape")
+        await _until(pilot, lambda: table.row_count == 3 and box.value == "")
+        await pilot.press("slash")
+        await _until(pilot, lambda: box.has_focus)
+        await pilot.press(*"nothing")
+        await _until(pilot, lambda: table.row_count == 0)
+        await pilot.press("escape")
+        await _until(pilot, lambda: table.row_count == 3 and table.has_focus)
+        assert app.is_running
+        await pilot.press("2")
+        await _until(pilot, lambda: app.query_one(TabbedContent).active == "history")
+        await pilot.pause(0.3)
+        assert app.query_one(TabbedContent).active == "history", "focus pulled the Live tab back"
+
+
+async def test_history_filter_narrows_spikes_and_rankings(tmp_path):
+    from textual.widgets import TabbedContent
+
+    st = seeded_store(tmp_path)
+    now = time.time()
+    st.open_spike("app_cpu", "Safari", now - 300, 150, [])
+    app = SpikeLogApp(store=st)
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.press("2")
+        hv = app.query_one(HistoryView)
+        spikes, rank = app.query_one("#spikes"), app.query_one("#rank-cpu")
+        box = app.query_one("#hist-filter")
+        await _until(pilot, lambda: spikes.row_count == 2 and rank.row_count == 2)
+        await pilot.press("slash")
+        await _until(pilot, lambda: box.has_focus)
+        await pilot.press(*"xc")
+        await _until(pilot, lambda: spikes.row_count == 1 and rank.row_count == 1)
+        assert str(rank.get_row_at(0)[0]) == "Xcode"
+        assert "about the filtered apps" in str(spikes.border_title)
+        hv.load()
+        await pilot.pause()
+        assert rank.row_count == 1, "a reload dropped the filter"
+        app.query_one("#hist-tabs", TabbedContent).active = "tab-rank-cpu"
+        await pilot.press("enter")
+        await _until(pilot, lambda: rank.has_focus)
+        await pilot.press("escape")
+        await _until(pilot, lambda: box.value == "" and spikes.row_count == 2 and rank.row_count == 2)
+
+
+async def test_filter_key_does_nothing_outside_live_and_history(tmp_path):
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 50)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        await pilot.press("slash")
+        await pilot.pause()
+        assert app.query_one("#live-filter").value == "" and not app.query_one("#live-filter").has_focus
+        assert not app.query_one("#hist-filter").has_focus

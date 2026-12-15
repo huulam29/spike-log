@@ -24,6 +24,7 @@ class SpikeLogApp(App):
         Binding("3", "tab('alerts')", "Alerts"),
         Binding("4", "tab('settings')", "Settings"),
         Binding("5", "tab('collector')", "Stat Collector"),
+        Binding("slash", "filter", "Filter apps"),
     ]
 
     def __init__(self, store: Store | None = None) -> None:
@@ -68,9 +69,22 @@ class SpikeLogApp(App):
 
         self.push_screen(QuitDialog(app_name, usage))
 
+    def action_filter(self) -> None:
+        pane = self.screen.query_one(TabbedContent).active_pane
+        view = next((c for c in pane.children if hasattr(c, "focus_filter")), None) if pane else None
+        if view is not None:
+            view.focus_filter()
+
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        if action != "filter":
+            return True
+        tabs = self.screen.query(TabbedContent)
+        return bool(tabs) and tabs.first().active in ("live", "history")
+
     def action_tab(self, tab: str) -> None:
         while len(self.screen_stack) > 1:
             self.pop_screen()
+        self.screen.set_focus(None)  # D-057
         self.screen.query_one(TabbedContent).active = tab
 
 

@@ -157,3 +157,24 @@ def test_a_damaged_database_reads_as_empty_history_without_being_moved(tmp_path)
     good = tmp_path / "g.db"
     Store(good).close()
     assert Store(good, readonly=True).damaged is None
+
+
+def test_rankings_and_spikes_filter_by_app_name(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    apps = [AppUsage("Safari", 50.0, 100, 1), AppUsage("Xcode", 40.0, 100, 1), AppUsage("50%_off", 30.0, 100, 1),
+            AppUsage("50 off", 20.0, 100, 1)]
+    st.add_snapshot(snap(100, apps=apps), top_n=5, min_cpu=0, min_rss=0)
+    assert [r["app"] for r in st.app_ranking(0, "cpu", "SAF")] == ["Safari"]
+    assert [r["app"] for r in st.app_ranking(0, "cpu", "%_")] == ["50%_off"]
+    assert len(st.app_ranking(0, "cpu")) == 4
+    named = st.open_spike("cpu", "system", 100, 90, [{"app": "Xcode", "cpu": 300, "rss": 1, "kind": "cpu"}])
+    about = st.open_spike("app_cpu", "Safari", 110, 90, [])
+    st.open_spike("cpu", "system", 120, 90, [{"app": "kernel_task", "cpu": 300, "rss": 1, "kind": "cpu"}])
+    st.db.execute("UPDATE spikes SET top_apps=NULL WHERE id=?", (about,))
+    st.open_spike("disk_free", "Safari Disk", 130, 5, [])
+    assert [s.id for s in st.spikes(0, "xco")] == [named]
+    assert [s.id for s in st.spikes(0, "safari")] == [about]
+    assert st.spikes(0, "cpu") == []
+    assert len(st.spikes(0)) == 4

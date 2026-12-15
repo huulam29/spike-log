@@ -506,3 +506,18 @@ the Quit dialog's list of processes (P2). So text from outside spike-log never g
 
 Escaping with `textual.markup.escape` was rejected: it leaves `[$variable]`, uppercase tags and trailing
 backslashes to be read as markup.
+
+### D-057: Filtering apps by name
+Live and History each have a filter box that keeps apps whose name contains the typed text, ignoring
+case. **/** focuses the current tab's box from anywhere in it, **Esc** clears it; both are dashboard
+keys that typing into the box never triggers. Each tab keeps its own filter, not saved.
+- Live filters the app list it already sampled, only when the box is not empty, and redraws from the last
+  sample when the text changes, so typing never samples again. The table stays the fixed slots of D-030.
+- History filters in SQL, before the 30-app limit, so a quiet app still shows: `app LIKE` for rankings;
+  for spikes, a per-app spike's app or any app in the spike's top list (`json_each`). `%`, `_` and `\`
+  in the text match themselves. A spike's system scope (`system`, a disk) is not an app name and never
+  matches. SQLite's `LIKE` ignores case for ASCII letters only, so in History a non-ASCII letter must be
+  typed in the case of the name.
+- The charts and spike-log's own usage are never filtered: they describe the whole Mac.
+- Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
+  the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
