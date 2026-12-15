@@ -15,6 +15,9 @@ from ..store import Spike, Store
 from .common import AppFilter, fmt_bytes, fmt_duration, fmt_ts, lines, refill
 
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 7 * 86400)]
+AGGREGATES = [("Aggregate: off", 0), ("Aggregate: 1 hour", 3600), ("Aggregate: 1 day", 86400)]
+RANK_COLUMNS = ("App", "Peak CPU %", "Avg CPU %", "Peak memory", "Avg memory", "Times in top")
+BUCKET_COLUMNS = ("App", "From", "Samples", "Spikes", "Peak CPU %", "Avg CPU %", "Peak memory", "Avg memory")
 MAX_POINTS = 400
 
 
@@ -64,12 +67,13 @@ def _apps_text(apps: list[dict]) -> Content:
 
 
 class HistoryView(Vertical):
-    BINDINGS = [Binding("r", "reload", "Reload"), Binding("escape", "clear_filter", "Clear filter", show=False)]
+    BINDINGS = [Binding("r", "reload", "Reload"), Binding("a", "aggregate", "Aggregate off/hour/day"),
+                Binding("escape", "clear_filter", "Clear filter", show=False)]
 
     DEFAULT_CSS = """
     HistoryView { padding: 0 1; }
     #hist-top { height: 6; }
-    #hist-range { width: 24; }
+    #hist-pickers { width: 24; }
     #hist-status { width: 1fr; padding: 0 2; color: $text-muted; }
     #hist-chart { height: 14; border: round $primary; }
     #hist-chart:focus { border: round $accent; }
@@ -88,12 +92,15 @@ class HistoryView(Vertical):
         self.cursor_ts: float | None = None
         self.spike_list: list[Spike] = []
         self.rank_kind = "cpu"
+        self.aggregate = 0
         self.needle = ""
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="hist-top"):
-            yield Select([(label, sec) for label, sec in RANGES], value=self.range, allow_blank=False,
-                         id="hist-range")
+            with Vertical(id="hist-pickers"):
+                yield Select([(label, sec) for label, sec in RANGES], value=self.range, allow_blank=False,
+                             id="hist-range")
+                yield Select(AGGREGATES, value=self.aggregate, allow_blank=False, id="hist-agg")
             yield Static(id="hist-status")
             yield Static("Select a spike, or focus the chart and use ←/→ to move through time.\n\n"
                          "Press Enter on an app in the ranking tabs (or on an app spike) to see that app's "
@@ -115,8 +122,7 @@ class HistoryView(Vertical):
         sp = self.query_one("#spikes", DataTable)
         sp.add_columns("Started", "Duration", "Rule", "Scope", "Peak", "Top apps")
         for tid in ("#rank-cpu", "#rank-mem"):
-            self.query_one(tid, DataTable).add_columns(
-                "App", "Peak CPU %", "Avg CPU %", "Peak memory", "Avg memory", "Times in top")
+            self.query_one(tid, DataTable).add_columns(*RANK_COLUMNS)
         self.query_one("#hist-detail", Static).border_title = "Details"
         self.load()
         self.set_interval(30, self._tick)
@@ -133,6 +139,19 @@ class HistoryView(Vertical):
             self.range = event.value
             self.cursor, self.cursor_ts = -1, None
             self.load()
+        elif event.select.id == "hist-agg" and isinstance(event.value, int) and event.value != self.aggregate:
+            self.aggregate = event.value
+            for tid in ("#rank-cpu", "#rank-mem"):
+                table = self.query_one(tid, DataTable)
+                table.clear(columns=True)
+                table.add_columns(*(BUCKET_COLUMNS if self.aggregate else RANK_COLUMNS))
+                table._spike_log_rows = None
+            self.load()
+
+    def action_aggregate(self) -> None:
+        values = [sec for _, sec in AGGREGATES]
+        nxt = values[(values.index(self.aggregate) + 1) % len(values)]
+        self.query_one("#hist-agg", Select).value = nxt
 
     def action_reload(self) -> None:
         self.load()
@@ -291,9 +310,25 @@ class HistoryView(Vertical):
 
     def _load_ranking(self, since: float, kind: str, table_id: str) -> None:
         table = self.query_one(table_id, DataTable)
+        if self.aggregate:
+            self._load_buckets(since, kind, table)
+            return
+        table.border_title = None
         refill(table, [(r["app"], (r["app"], f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}", fmt_bytes(r["peak_rss"]),
                                    fmt_bytes(r["avg_rss"]), str(r["ticks"])))
                        for r in self.store.app_ranking(since, kind, self.needle)])
+
+    def _load_buckets(self, since: float, kind: str, table: DataTable) -> None:
+        offset = time.localtime().tm_gmtoff
+        fmt = "%a %d %b %H:00" if self.aggregate < 86400 else "%a %d %b"
+        rows = self.store.app_buckets(since, kind, self.aggregate, offset, match=self.needle)
+        refill(table, [(f"{int(r['bucket'])}:{r['app']}",
+                        (r["app"], time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
+                         str(r["spikes"]), f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}",
+                         fmt_bytes(r["peak_rss"]), fmt_bytes(r["avg_rss"])))
+                       for r in rows])
+        per = "hour" if self.aggregate < 86400 else "day"
+        table.border_title = f"Per app per {per}: {len(rows)} rows (Enter: that app's history)"
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         """Enter on an app (ranking tables, or a spike about one app) opens that app's history."""
@@ -301,7 +336,8 @@ class HistoryView(Vertical):
         if key is None:
             return
         if table.id in ("rank-cpu", "rank-mem"):
-            self.app.open_app_history(key.value, self.range)
+            app_name = key.value.partition(":")[2] if self.aggregate else key.value
+            self.app.open_app_history(app_name, self.range)
         elif table.id == "spikes":
             sp = next((s for s in self.spike_list if str(s.id) == key.value), None)
             if sp is not None and sp.rule.startswith("app_"):

@@ -257,6 +257,34 @@ class Store:
             {"since": since, "kind": kind, "pat": like_pattern(match)},
         ).fetchall()
 
+    def app_buckets(self, since: float, kind: str, bucket: int, utc_offset: int = 0,
+                    limit: int = 1000, match: str = "") -> list[sqlite3.Row]:
+        """Per app and local time bucket: top-list samples, spikes, peak and average (D-056)."""
+        order = "peak_cpu" if kind == "cpu" else "peak_rss"
+        named = f"AND app {LIKE}" if match else ""
+        return self.db.execute(
+            f"""WITH agg AS (
+                    SELECT app, CAST((ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
+                           COUNT(*) AS samples, AVG(cpu) AS avg_cpu, MAX(cpu) AS peak_cpu,
+                           AVG(rss) AS avg_rss, MAX(rss) AS peak_rss
+                    FROM app_samples WHERE ts>=:since AND kind=:kind {named} GROUP BY app, bucket),
+                spike_apps AS (
+                    SELECT s.id, CAST((s.start_ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
+                           json_extract(j.value, '$.app') AS app
+                    FROM spikes s, json_each(CASE WHEN json_valid(s.top_apps) THEN s.top_apps ELSE '[]' END) j
+                    WHERE s.start_ts>=:since
+                    UNION
+                    SELECT id, CAST((start_ts + :off) / :size AS INTEGER) * :size - :off, scope
+                    FROM spikes WHERE start_ts>=:since AND rule LIKE 'app\\_%' ESCAPE '\\'),
+                spike_counts AS (
+                    SELECT app, bucket, COUNT(DISTINCT id) AS spikes FROM spike_apps GROUP BY app, bucket)
+                SELECT agg.*, COALESCE(spike_counts.spikes, 0) AS spikes
+                FROM agg LEFT JOIN spike_counts USING (app, bucket)
+                ORDER BY agg.bucket DESC, agg.{order} DESC LIMIT :limit""",  # noqa: S608
+            {"since": since, "kind": kind, "size": bucket, "off": utc_offset, "limit": limit,
+             "pat": like_pattern(match)},
+        ).fetchall()
+
     def spikes(self, since: float, match: str = "") -> list[Spike]:
         """Spikes since `since`; with `match`, only those about or naming an app whose name contains it (D-057)."""
         named = f"AND ({APP_SPIKE} AND scope {LIKE} OR EXISTS ({TOP_APP_NAMES} AND name {LIKE}))" if match else ""

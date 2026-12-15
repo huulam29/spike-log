@@ -13,6 +13,7 @@ spike-log answers the question afterwards: *what was my Mac doing just then?*
 - CPU and memory in the menu bar, top apps in its menu
 - Alerts that stay on screen until dismissed, naming the app behind them
 - 7 days of per-app CPU and memory history, every spike with its start, peak and end
+- Per-app history summed up per hour or per day
 - Terminal dashboard: live view, history, alerts, settings; filter apps by name
 - Quit a runaway app from the dashboard, only after you confirm
 - System processes included, not just your own

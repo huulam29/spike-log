@@ -11,6 +11,9 @@ Versions and releases: docs/guides/releasing.md.
 
 ### Added
 
+- The History tab can aggregate each app per hour or per day: press **a** or pick **Aggregate** to see,
+  for every app and hour or day, how often it was in the top apps, the spikes that named it, and its peak
+  and average CPU and memory.
 - **Filter apps by name** in the dashboard's Live and History tabs: press **/**, type part of a name, and
   only matching apps, spikes and rankings are shown; **Esc** shows everything again.
 

@@ -178,3 +178,43 @@ def test_rankings_and_spikes_filter_by_app_name(tmp_path):
     assert [s.id for s in st.spikes(0, "safari")] == [about]
     assert st.spikes(0, "cpu") == []
     assert len(st.spikes(0)) == 4
+
+
+def test_app_buckets_group_by_local_hour_and_day(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    base = 36_000.0 * 100
+    for ts, cpu in ((base + 60, 10.0), (base + 1800, 30.0), (base + 3600 + 5, 50.0)):
+        st.add_snapshot(snap(ts, apps=[AppUsage("Safari", cpu, 1024**3, 1)]), top_n=5)
+    sid = st.open_spike("cpu", "system", base + 900, 90.0, [{"app": "Safari", "cpu": 30, "rss": 1, "kind": "cpu"}])
+    st.close_spike(sid, base + 1000)
+    st.open_spike("app_cpu", "Safari", base + 1200, 99.0, [])
+    st.add_snapshot(snap(base - 7200, apps=[AppUsage("Old", 1.0, 1, 1)]), top_n=5)
+
+    hours = st.app_buckets(base, "cpu", 3600)
+    assert [(r["app"], r["bucket"], r["samples"], r["spikes"]) for r in hours] == [
+        ("Safari", base + 3600, 1, 0), ("Safari", base, 2, 2)]
+    assert hours[1]["peak_cpu"] == 30.0 and hours[1]["avg_cpu"] == 20.0
+
+    shifted = st.app_buckets(base, "cpu", 3600, utc_offset=1800)
+    assert [(r["bucket"], r["samples"]) for r in shifted] == [(base + 1800, 2), (base - 1800, 1)]
+
+    days = st.app_buckets(0, "cpu", 86400)
+    assert {r["app"]: r["samples"] for r in days} == {"Safari": 3, "Old": 1}
+
+
+def test_app_buckets_filter_by_app_name(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    base = 36_000.0 * 100
+    apps = [AppUsage("Safari", 50.0, 100, 1), AppUsage("Xcode", 40.0, 100, 1), AppUsage("50%_off", 30.0, 100, 1),
+            AppUsage("50 off", 20.0, 100, 1)]
+    for ts in (base + 60, base + 3600 + 60):
+        st.add_snapshot(snap(ts, apps=apps), top_n=5, min_cpu=0, min_rss=0)
+    st.open_spike("cpu", "system", base + 90, 90.0, [{"app": "Xcode", "cpu": 40, "rss": 1, "kind": "cpu"}])
+    rows = st.app_buckets(base, "cpu", 3600, match="XC")
+    assert [(r["app"], r["bucket"], r["spikes"]) for r in rows] == [("Xcode", base + 3600, 0), ("Xcode", base, 1)]
+    assert {r["app"] for r in st.app_buckets(base, "cpu", 86400, match="%_")} == {"50%_off"}
+    assert len(st.app_buckets(base, "cpu", 3600)) == 8
