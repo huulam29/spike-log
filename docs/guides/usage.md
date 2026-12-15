@@ -35,6 +35,11 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **Esc** | An app's history | Go back |
 | **←** / **→**, with shift ×10 | History chart | Move the time cursor; Details shows the top apps then |
 | **k** | Live, an app's history | Kill-it: quit the app, after you confirm |
+| **/** | Live, History | Filter apps: type part of a name, any case; Enter goes back to the table |
+| **Esc** | Live, History, with a filter set | Clear the filter |
+
+The filter narrows Live's app table, and History's spikes and app rankings (Aggregate on or off), to apps
+whose name contains the text. Each tab keeps its own filter; History's charts always show the whole Mac.
 
 Opening the dashboard never starts the Stat Collector.
 

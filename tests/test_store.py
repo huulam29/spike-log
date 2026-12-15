@@ -159,6 +159,27 @@ def test_a_damaged_database_reads_as_empty_history_without_being_moved(tmp_path)
     assert Store(good, readonly=True).damaged is None
 
 
+def test_rankings_and_spikes_filter_by_app_name(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    apps = [AppUsage("Safari", 50.0, 100, 1), AppUsage("Xcode", 40.0, 100, 1), AppUsage("50%_off", 30.0, 100, 1),
+            AppUsage("50 off", 20.0, 100, 1)]
+    st.add_snapshot(snap(100, apps=apps), top_n=5, min_cpu=0, min_rss=0)
+    assert [r["app"] for r in st.app_ranking(0, "cpu", "SAF")] == ["Safari"]
+    assert [r["app"] for r in st.app_ranking(0, "cpu", "%_")] == ["50%_off"]
+    assert len(st.app_ranking(0, "cpu")) == 4
+    named = st.open_spike("cpu", "system", 100, 90, [{"app": "Xcode", "cpu": 300, "rss": 1, "kind": "cpu"}])
+    about = st.open_spike("app_cpu", "Safari", 110, 90, [])
+    st.open_spike("cpu", "system", 120, 90, [{"app": "kernel_task", "cpu": 300, "rss": 1, "kind": "cpu"}])
+    st.db.execute("UPDATE spikes SET top_apps=NULL WHERE id=?", (about,))
+    st.open_spike("disk_free", "Safari Disk", 130, 5, [])
+    assert [s.id for s in st.spikes(0, "xco")] == [named]
+    assert [s.id for s in st.spikes(0, "safari")] == [about]
+    assert st.spikes(0, "cpu") == []
+    assert len(st.spikes(0)) == 4
+
+
 def test_app_buckets_group_by_local_hour_and_day(tmp_path):
     from spike_log.collector import AppUsage
 
@@ -181,3 +202,19 @@ def test_app_buckets_group_by_local_hour_and_day(tmp_path):
 
     days = st.app_buckets(0, "cpu", 86400)
     assert {r["app"]: r["samples"] for r in days} == {"Safari": 3, "Old": 1}
+
+
+def test_app_buckets_filter_by_app_name(tmp_path):
+    from spike_log.collector import AppUsage
+
+    st = Store(tmp_path / "h.db")
+    base = 36_000.0 * 100
+    apps = [AppUsage("Safari", 50.0, 100, 1), AppUsage("Xcode", 40.0, 100, 1), AppUsage("50%_off", 30.0, 100, 1),
+            AppUsage("50 off", 20.0, 100, 1)]
+    for ts in (base + 60, base + 3600 + 60):
+        st.add_snapshot(snap(ts, apps=apps), top_n=5, min_cpu=0, min_rss=0)
+    st.open_spike("cpu", "system", base + 90, 90.0, [{"app": "Xcode", "cpu": 40, "rss": 1, "kind": "cpu"}])
+    rows = st.app_buckets(base, "cpu", 3600, match="XC")
+    assert [(r["app"], r["bucket"], r["spikes"]) for r in rows] == [("Xcode", base + 3600, 0), ("Xcode", base, 1)]
+    assert {r["app"] for r in st.app_buckets(base, "cpu", 86400, match="%_")} == {"50%_off"}
+    assert len(st.app_buckets(base, "cpu", 3600)) == 8

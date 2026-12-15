@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS self_samples(
     ts REAL PRIMARY KEY, cpu REAL, rss INTEGER, total_cpu REAL, total_rss INTEGER);
 """
+LIKE = r"LIKE :pat ESCAPE '\'"
+APP_SPIKE = r"rule LIKE 'app\_%' ESCAPE '\'"
+TOP_APP_NAMES = ("SELECT 1 FROM (SELECT json_extract(value, '$.app') AS name FROM json_each("
+                 "CASE WHEN json_valid(top_apps) THEN top_apps ELSE '[]' END)) WHERE 1")
+
+
+def like_pattern(text: str) -> str:
+    """A LIKE pattern matching names that contain `text` literally (D-057)."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 PROCESS_ACTIONS = """
 CREATE TABLE IF NOT EXISTS process_actions(
     id INTEGER PRIMARY KEY, ts REAL, app TEXT, action TEXT, pids TEXT, result TEXT);
@@ -234,26 +245,29 @@ class Store:
             "SELECT app,cpu,rss,kind FROM app_samples WHERE ts=? ORDER BY kind, cpu DESC, rss DESC", (row["ts"],)
         ).fetchall()
 
-    def app_ranking(self, since: float, kind: str) -> list[sqlite3.Row]:
+    def app_ranking(self, since: float, kind: str, match: str = "") -> list[sqlite3.Row]:
         """Per app: average and peak over ticks where it was in the top list, and how often it was there."""
         order = "peak_cpu" if kind == "cpu" else "peak_rss"
+        named = f"AND app {LIKE}" if match else ""
         return self.db.execute(
             f"""SELECT app, COUNT(*) AS ticks, AVG(cpu) AS avg_cpu, MAX(cpu) AS peak_cpu,
                        AVG(rss) AS avg_rss, MAX(rss) AS peak_rss
-                FROM app_samples WHERE ts>=? AND kind=? GROUP BY app ORDER BY {order} DESC LIMIT 30""",  # noqa: S608
-            (since, kind),
+                FROM app_samples WHERE ts>=:since AND kind=:kind {named}
+                GROUP BY app ORDER BY {order} DESC LIMIT 30""",  # noqa: S608
+            {"since": since, "kind": kind, "pat": like_pattern(match)},
         ).fetchall()
 
     def app_buckets(self, since: float, kind: str, bucket: int, utc_offset: int = 0,
-                    limit: int = 1000) -> list[sqlite3.Row]:
+                    limit: int = 1000, match: str = "") -> list[sqlite3.Row]:
         """Per app and local time bucket: top-list samples, spikes, peak and average (D-056)."""
         order = "peak_cpu" if kind == "cpu" else "peak_rss"
+        named = f"AND app {LIKE}" if match else ""
         return self.db.execute(
             f"""WITH agg AS (
                     SELECT app, CAST((ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
                            COUNT(*) AS samples, AVG(cpu) AS avg_cpu, MAX(cpu) AS peak_cpu,
                            AVG(rss) AS avg_rss, MAX(rss) AS peak_rss
-                    FROM app_samples WHERE ts>=:since AND kind=:kind GROUP BY app, bucket),
+                    FROM app_samples WHERE ts>=:since AND kind=:kind {named} GROUP BY app, bucket),
                 spike_apps AS (
                     SELECT s.id, CAST((s.start_ts + :off) / :size AS INTEGER) * :size - :off AS bucket,
                            json_extract(j.value, '$.app') AS app
@@ -267,12 +281,16 @@ class Store:
                 SELECT agg.*, COALESCE(spike_counts.spikes, 0) AS spikes
                 FROM agg LEFT JOIN spike_counts USING (app, bucket)
                 ORDER BY agg.bucket DESC, agg.{order} DESC LIMIT :limit""",  # noqa: S608
-            {"since": since, "kind": kind, "size": bucket, "off": utc_offset, "limit": limit},
+            {"since": since, "kind": kind, "size": bucket, "off": utc_offset, "limit": limit,
+             "pat": like_pattern(match)},
         ).fetchall()
 
-    def spikes(self, since: float) -> list[Spike]:
+    def spikes(self, since: float, match: str = "") -> list[Spike]:
+        """Spikes since `since`; with `match`, only those about or naming an app whose name contains it (D-057)."""
+        named = f"AND ({APP_SPIKE} AND scope {LIKE} OR EXISTS ({TOP_APP_NAMES} AND name {LIKE}))" if match else ""
         rows = self.db.execute(
-            "SELECT * FROM spikes WHERE start_ts>=? ORDER BY start_ts DESC", (since,)
+            f"SELECT * FROM spikes WHERE start_ts>=:since {named} ORDER BY start_ts DESC",  # noqa: S608
+            {"since": since, "pat": like_pattern(match)},
         ).fetchall()
         return [
             Spike(r["id"], r["rule"], r["scope"], r["start_ts"], r["end_ts"], r["peak"],

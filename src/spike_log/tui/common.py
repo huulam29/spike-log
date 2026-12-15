@@ -4,6 +4,7 @@ import time
 
 from rich.text import Text
 from textual.content import Content
+from textual.widgets import Input
 
 GB = 1024**3
 MB = 1024**2
@@ -77,3 +78,18 @@ def set_column_label(table, key: str, label) -> None:
     if clear is not None:
         clear()
     table.refresh()
+
+
+class AppFilter(Input):
+    """Narrows a tab to apps whose name contains the typed text, any case (D-057)."""
+
+    DEFAULT_CSS = """
+    AppFilter { margin-top: 1; }
+    """
+
+    def __init__(self, id: str) -> None:
+        super().__init__(placeholder="/ filter apps by name (Esc clears)", id=id, compact=True)
+
+    @property
+    def needle(self) -> str:
+        return self.value.strip().casefold()

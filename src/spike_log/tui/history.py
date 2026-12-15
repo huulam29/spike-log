@@ -7,12 +7,12 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.content import Content
-from textual.widgets import DataTable, Select, Static, TabbedContent, TabPane
+from textual.widgets import DataTable, Input, Select, Static, TabbedContent, TabPane
 from textual_plotext import PlotextPlot
 
 from ..alerts import RULE_LABELS
 from ..store import Spike, Store
-from .common import fmt_bytes, fmt_duration, fmt_ts, lines, refill
+from .common import AppFilter, fmt_bytes, fmt_duration, fmt_ts, lines, refill
 
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 7 * 86400)]
 AGGREGATES = [("Aggregate: off", 0), ("Aggregate: 1 hour", 3600), ("Aggregate: 1 day", 86400)]
@@ -67,7 +67,8 @@ def _apps_text(apps: list[dict]) -> Content:
 
 
 class HistoryView(Vertical):
-    BINDINGS = [Binding("r", "reload", "Reload"), Binding("a", "aggregate", "Aggregate off/hour/day")]
+    BINDINGS = [Binding("r", "reload", "Reload"), Binding("a", "aggregate", "Aggregate off/hour/day"),
+                Binding("escape", "clear_filter", "Clear filter", show=False)]
 
     DEFAULT_CSS = """
     HistoryView { padding: 0 1; }
@@ -92,6 +93,7 @@ class HistoryView(Vertical):
         self.spike_list: list[Spike] = []
         self.rank_kind = "cpu"
         self.aggregate = 0
+        self.needle = ""
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="hist-top"):
@@ -104,6 +106,7 @@ class HistoryView(Vertical):
                          "Press Enter on an app in the ranking tabs (or on an app spike) to see that app's "
                          "own history.", id="hist-detail")
         yield Chart(id="hist-chart")
+        yield AppFilter("hist-filter")
         with TabbedContent(id="hist-tabs"):
             with TabPane("Spikes", id="tab-spikes"):
                 yield DataTable(id="spikes", cursor_type="row", zebra_stripes=True)
@@ -153,6 +156,37 @@ class HistoryView(Vertical):
     def action_reload(self) -> None:
         self.load()
 
+    def focus_filter(self) -> None:
+        self.query_one(AppFilter).focus()
+
+    def action_clear_filter(self) -> None:
+        self.query_one(AppFilter).clear()
+        self._focus_table()
+
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        return action != "clear_filter" or bool(self.query_one(AppFilter).value)
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        event.stop()
+        self.needle = self.query_one(AppFilter).needle
+        self._load_apps(time.time() - self.range)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        self._focus_table()
+
+    def _focus_table(self) -> None:
+        tables = self.query_one("#hist-tabs", TabbedContent).active_pane.query(DataTable)
+        if tables:
+            tables.first().focus()
+        else:
+            self.query_one(Chart).focus()
+
+    def _load_apps(self, since: float) -> None:
+        self._load_spikes(since)
+        self._load_ranking(since, "cpu", "#rank-cpu")
+        self._load_ranking(since, "mem", "#rank-mem")
+
     def load(self) -> None:
         since = time.time() - self.range
         rows = self.store.samples(since)
@@ -164,9 +198,7 @@ class HistoryView(Vertical):
             self.cursor = self._index_of(self.cursor_ts)
         self._status(rows)
         self._draw()
-        self._load_spikes(since)
-        self._load_ranking(since, "cpu", "#rank-cpu")
-        self._load_ranking(since, "mem", "#rank-mem")
+        self._load_apps(since)
         self._load_self(since)
 
     def _load_self(self, since: float) -> None:
@@ -255,7 +287,7 @@ class HistoryView(Vertical):
 
     def _load_spikes(self, since: float) -> None:
         table = self.query_one("#spikes", DataTable)
-        self.spike_list = self.store.spikes(since)
+        self.spike_list = self.store.spikes(since, self.needle)
         now = time.time()
         rows = []
         for sp in self.spike_list:
@@ -265,7 +297,8 @@ class HistoryView(Vertical):
             rows.append((str(sp.id), (fmt_ts(sp.start_ts), dur, RULE_LABELS.get(sp.rule, sp.rule), sp.scope,
                                       self._fmt_value(sp.rule, sp.peak), names)))
         refill(table, rows)
-        table.border_title = f"{len(self.spike_list)} spikes (Enter on an app spike: that app's history)"
+        about = " about the filtered apps" if self.needle else ""
+        table.border_title = f"{len(self.spike_list)} spikes{about} (Enter on an app spike: that app's history)"
 
     @staticmethod
     def _fmt_value(rule: str, v: float) -> str:
@@ -283,12 +316,12 @@ class HistoryView(Vertical):
         table.border_title = None
         refill(table, [(r["app"], (r["app"], f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}", fmt_bytes(r["peak_rss"]),
                                    fmt_bytes(r["avg_rss"]), str(r["ticks"])))
-                       for r in self.store.app_ranking(since, kind)])
+                       for r in self.store.app_ranking(since, kind, self.needle)])
 
     def _load_buckets(self, since: float, kind: str, table: DataTable) -> None:
         offset = time.localtime().tm_gmtoff
         fmt = "%a %d %b %H:00" if self.aggregate < 86400 else "%a %d %b"
-        rows = self.store.app_buckets(since, kind, self.aggregate, offset)
+        rows = self.store.app_buckets(since, kind, self.aggregate, offset, match=self.needle)
         refill(table, [(f"{int(r['bucket'])}:{r['app']}",
                         (r["app"], time.strftime(fmt, time.localtime(r["bucket"])), str(r["samples"]),
                          str(r["spikes"]), f"{r['peak_cpu']:.0f}", f"{r['avg_cpu']:.1f}",
