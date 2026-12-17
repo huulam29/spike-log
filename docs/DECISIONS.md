@@ -650,3 +650,22 @@ to delete or quit (P2).
 
 The percent rule (`disk_free`) is separate and not merged: a nearly full disk can fire both, each with its
 own cooldown, because one says how full the disk is and the other how fast it is filling.
+
+### D-062: History opens with a one-line summary of yesterday
+The top of History says how yesterday went, so a glance answers "was the Mac troubled?":
+`Yesterday: no spikes`, `Yesterday: 1 spike, mostly Safari`, `Yesterday: 4 spikes, mostly Chrome`, or
+`Yesterday: no data`.
+- Yesterday is the local calendar day, from local midnight to the next local midnight, computed from a
+  local date, not as now minus 86,400 s, so a 23 h or 25 h daylight saving day is right. The text follows
+  the clock: the tab's 30 s refresh recomputes the day, so it changes by itself after midnight.
+- A spike counts in the day it started (D-056), whether or not it has ended.
+- "Mostly" is the app that came first in the top apps of the most spikes; a per-app spike counts its own
+  app. The pseudo-apps of D-005 never count. Ties go to the higher peak, then to the name. With no spikes
+  or no named app, "mostly" is left out.
+- No samples in the day is `no data`, not `no spikes`: spike-log was not running, or the history is
+  shorter than two days (`retention_days` 1).
+- It is one indexed query per refresh, only while the tab is shown, and reads only: a damaged or empty
+  history gives `no data` (D-049).
+- Like the charts, it describes the whole Mac: the range picker, Aggregate and the filter of D-057 do not
+  change it.
+- The app name is inserted as plain text (D-055).

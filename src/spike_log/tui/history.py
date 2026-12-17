@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timedelta
+from datetime import time as clock
 
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -13,7 +15,7 @@ from textual_plotext import PlotextPlot
 from .. import thermal
 from ..alerts import RULE_LABELS
 from ..forecast import friendly_duration
-from ..store import Spike, Store
+from ..store import DaySummary, Spike, Store
 from .common import AppFilter, fmt_bytes, fmt_duration, fmt_ts, lines, refill
 
 RANGES = [("Last hour", 3600), ("Last 24 hours", 86400), ("Last 7 days", 7 * 86400)]
@@ -21,6 +23,24 @@ AGGREGATES = [("Aggregate: off", 0), ("Aggregate: 1 hour", 3600), ("Aggregate: 1
 RANK_COLUMNS = ("App", "Peak CPU %", "Avg CPU %", "Peak memory", "Avg memory", "Times in top")
 BUCKET_COLUMNS = ("App", "From", "Samples", "Spikes", "Peak CPU %", "Avg CPU %", "Peak memory", "Avg memory")
 MAX_POINTS = 400
+
+
+def yesterday_bounds(now: float) -> tuple[float, float]:
+    """Local midnight to midnight of the day before `now`, right on 23 h and 25 h days (D-062)."""
+    today = datetime.fromtimestamp(now).date()
+    start = datetime.combine(today - timedelta(days=1), clock.min).timestamp()
+    return start, datetime.combine(today, clock.min).timestamp()
+
+
+def daily_line(day: DaySummary) -> Content:
+    if day.samples == 0:
+        return Content("Yesterday: no data")
+    if day.spikes == 0:
+        return Content("Yesterday: no spikes")
+    count = f"{day.spikes} spike" + ("" if day.spikes == 1 else "s")
+    if day.main_app is None:
+        return Content.from_markup("Yesterday: $count", count=count)
+    return Content.from_markup("Yesterday: $count, mostly $app", count=count, app=day.main_app)
 
 
 class Chart(PlotextPlot):
@@ -74,6 +94,7 @@ class HistoryView(Vertical):
 
     DEFAULT_CSS = """
     HistoryView { padding: 0 1; }
+    #hist-daily { height: 1; }
     #hist-top { height: 6; }
     #hist-pickers { width: 24; }
     #hist-status { width: 1fr; padding: 0 2; color: $text-muted; }
@@ -98,6 +119,7 @@ class HistoryView(Vertical):
         self.needle = ""
 
     def compose(self) -> ComposeResult:
+        yield Static(id="hist-daily")
         with Horizontal(id="hist-top"):
             with Vertical(id="hist-pickers"):
                 yield Select([(label, sec) for label, sec in RANGES], value=self.range, allow_blank=False,
@@ -126,7 +148,7 @@ class HistoryView(Vertical):
         for tid in ("#rank-cpu", "#rank-mem"):
             self.query_one(tid, DataTable).add_columns(*RANK_COLUMNS)
         self.query_one("#hist-detail", Static).border_title = "Details"
-        self.load()
+        self.load(daily=False)
         self.set_interval(30, self._tick)
 
     def _tick(self) -> None:
@@ -140,7 +162,7 @@ class HistoryView(Vertical):
         if event.select.id == "hist-range" and isinstance(event.value, int):
             self.range = event.value
             self.cursor, self.cursor_ts = -1, None
-            self.load()
+            self.load(daily=False)
         elif event.select.id == "hist-agg" and isinstance(event.value, int) and event.value != self.aggregate:
             self.aggregate = event.value
             for tid in ("#rank-cpu", "#rank-mem"):
@@ -148,7 +170,7 @@ class HistoryView(Vertical):
                 table.clear(columns=True)
                 table.add_columns(*(BUCKET_COLUMNS if self.aggregate else RANK_COLUMNS))
                 table._spike_log_rows = None
-            self.load()
+            self.load(daily=False)
 
     def action_aggregate(self) -> None:
         values = [sec for _, sec in AGGREGATES]
@@ -189,7 +211,7 @@ class HistoryView(Vertical):
         self._load_ranking(since, "cpu", "#rank-cpu")
         self._load_ranking(since, "mem", "#rank-mem")
 
-    def load(self) -> None:
+    def load(self, daily: bool = True) -> None:
         since = time.time() - self.range
         rows = self.store.samples(since)
         self.points = _bucket_max(rows, MAX_POINTS, ("cpu", "mem_pct"))
@@ -202,6 +224,12 @@ class HistoryView(Vertical):
         self._draw()
         self._load_apps(since)
         self._load_self(since)
+        if daily:
+            self._load_daily()
+
+    def _load_daily(self) -> None:
+        start, end = yesterday_bounds(time.time())
+        self.query_one("#hist-daily", Static).update(daily_line(self.store.day_summary(start, end)))
 
     def _load_self(self, since: float) -> None:
         """spike-log's own CPU and memory, recorded by the Stat Collector with every history row."""

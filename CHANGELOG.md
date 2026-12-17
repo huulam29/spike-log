@@ -28,6 +28,8 @@ Versions and releases: docs/guides/releasing.md.
   falling 4 GB/h)", from how fast free space fell over the last hour. It stays quiet for short writes,
   macOS freeing space and one big drop that stopped. Set it in Settings (Disk forecast); it can fire
   together with Disk free.
+- The History tab opens with a line for yesterday, such as "Yesterday: 4 spikes, mostly Chrome", or "no spikes"
+  or "no data" when spike-log was not recording.
 
 ### Changed
 
