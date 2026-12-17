@@ -1,8 +1,9 @@
 """Settings tab: edit config.toml. The collector reloads the file on its next tick."""
 from __future__ import annotations
 
+from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import Grid, Horizontal, VerticalScroll
+from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.content import Content
 from textual.widgets import Button, Input, Label, Select, Static, Switch
 
@@ -39,6 +40,9 @@ class SettingsView(VerticalScroll):
     .rules .head { text-style: bold; color: $text-muted; }
     .opts { grid-size: 2; grid-columns: 44 20; grid-rows: 3; height: auto; }
     .opts Label { padding: 1 0 0 0; }
+    #ignored-list { height: auto; }
+    .ignored-row { height: 3; }
+    .ignored-row Label { width: 1fr; padding: 1 0 0 0; }
     #settings-actions { height: auto; margin: 1 0; }
     #settings-msg { padding: 1 2; }
     """
@@ -46,6 +50,8 @@ class SettingsView(VerticalScroll):
     def __init__(self) -> None:
         super().__init__()
         self._mtime = self._file_mtime()
+        self._ignored: list[str] = config_mod.load().alerts.ignore_apps
+        self._removed: set[str] = set()
 
     @staticmethod
     def _file_mtime() -> float:
@@ -101,10 +107,23 @@ class SettingsView(VerticalScroll):
             yield Input(f"{cfg.sampling.app_min_cpu:g}", type="number", id="app_min_cpu")
             yield Label("App history: or above memory (MB)")
             yield Input(str(cfg.sampling.app_min_mem_mb), type="integer", id="app_min_mem_mb")
+        yield Static("Ignored apps", classes="section")
+        yield Label("No per-app alerts for these apps. Their spikes are still recorded, and CPU, memory and "
+                    "disk alerts still fire.")
+        yield Vertical(*self._ignored_rows(), id="ignored-list")
         with Horizontal(id="settings-actions"):
             yield Button("Save", variant="primary", id="save")
             yield Button("Reset to defaults", id="defaults")
             yield Static(id="settings-msg")
+
+    def _ignored_rows(self) -> list[Horizontal]:
+        return [Horizontal(Label(Text(name)), Button("Remove", name=name, classes="remove"), classes="ignored-row")
+                for name in self._ignored]
+
+    def _show_ignored(self) -> None:
+        box = self.query_one("#ignored-list", Vertical)
+        box.remove_children()
+        box.mount(*self._ignored_rows())
 
     def _num(self, wid: str, label: str):
         raw = self.query_one(f"#{wid}", Input).value.strip()
@@ -115,10 +134,16 @@ class SettingsView(VerticalScroll):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         msg = self.query_one("#settings-msg", Static)
+        if event.button.has_class("remove"):
+            self._removed.add(event.button.name)
+            self._ignored = [n for n in self._ignored if n != event.button.name]
+            self._show_ignored()
+            msg.update("Removed from the list. Press Save to keep the change.")
+            return
         if event.button.id == "defaults":
             config_mod.save(config_mod.Config())
             self._mtime = self._file_mtime()
-            msg.update("[green]Defaults saved.[/]")
+            msg.update("[green]Defaults saved.[/] The ignored apps list is empty again.")
             self._reset_fields(config_mod.Config())
             return
         if event.button.id != "save":
@@ -140,6 +165,7 @@ class SettingsView(VerticalScroll):
             for key in ("live_interval", "history_interval", "retention_days", "top_n", "app_min_cpu",
                         "app_min_mem_mb"):
                 setattr(cfg.sampling, key, self._num(key, config_mod.LABELS[key]))
+            cfg.alerts.ignore_apps = [n for n in cfg.alerts.ignore_apps if n not in self._removed]
             problems = config_mod.errors(cfg)
             if problems:
                 raise ValueError("; ".join(problems))
@@ -153,9 +179,13 @@ class SettingsView(VerticalScroll):
             setattr(cfg.sampling, key, int(getattr(cfg.sampling, key)))
         config_mod.save(cfg)
         self._mtime = self._file_mtime()
+        self._ignored, self._removed = cfg.alerts.ignore_apps, set()
+        self._show_ignored()
         msg.update("[green]Saved.[/] The collector applies it within one sample.")
 
     def _reset_fields(self, cfg: config_mod.Config) -> None:
+        self._ignored, self._removed = cfg.alerts.ignore_apps, set()
+        self._show_ignored()
         for name in RULE_NAMES:
             r = getattr(cfg.alerts, name)
             self.query_one(f"#{name}-enabled", Switch).value = r.enabled

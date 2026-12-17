@@ -14,6 +14,9 @@ Versions and releases: docs/guides/releasing.md.
 - **Pause alerts** has For 15 minutes and Until tomorrow, next to For 1 hour, Until resumed and Resume. The
   menu shows when the pause ends, `spike-log status` shows it too, and a pause now lasts through a restart.
   Spikes are still recorded while paused, and a rule still over its limit alerts as soon as the pause ends.
+- **Mute an app from its alert card**: a per-app card has a pull-down to stop alerts for that app for 1 hour,
+  or for good (`alerts.ignore_apps`, listed with Remove in the Settings tab). History still records the app, and
+  CPU, memory and disk alerts still fire.
 
 ## [0.5.3] - 2026-12-15
 

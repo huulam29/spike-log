@@ -159,3 +159,44 @@ def test_monitor_uses_its_alert_sink():
     m = Monitor()
     assert m.alert_sink.__func__ is Monitor.alert_sink
     m.close()
+
+
+def test_menu_items_only_on_per_app_cards():
+    assert cards.menu_items("app_cpu", "Chrome") == [
+        ("Don't alert for Chrome for 1 hour", 3600), ("Never alert for Chrome", None)]
+    assert [t for t, _ in cards.menu_items("app_memory_gb", "[bold]x[/]")][1] == "Never alert for [bold]x[/]"
+    assert cards.menu_items("app_leak", "Café 🎵")
+    for rule, scope in [("cpu", "system"), ("memory", "system"), ("disk_free", "/"), ("more", ""),
+                        ("app_cpu", "(kernel & short-lived)"), ("app_cpu", "(system & short-lived)")]:
+        assert cards.menu_items(rule, scope) == []
+
+
+def _pull_down(panel):
+    from AppKit import NSPopUpButton
+
+    return next((v for v in panel.contentView().subviews() if isinstance(v, NSPopUpButton)), None)
+
+
+def test_per_app_card_has_the_pull_down_and_other_cards_do_not():
+    appkit = pytest.importorskip("AppKit")
+    if not appkit.NSScreen.screens():
+        pytest.skip("no screen")
+    appkit.NSApplication.sharedApplication()
+    muted = []
+    c = cards.Cards(lambda: None, lambda name, seconds: muted.append((name, seconds)))
+    try:
+        c.show(("app_cpu", "[bold]Chrome[/]"), "t", "m", 0)
+        c.show(("cpu", "system"), "High CPU", "m", 0)
+        c.show(("app_cpu", "(kernel & short-lived)"), "t", "m", 0)
+        by_key = {card["key"]: card["panel"] for card in c._cards}
+        assert _pull_down(by_key[("cpu", "system")]) is None
+        assert _pull_down(by_key[("app_cpu", "(kernel & short-lived)")]) is None
+        pop = _pull_down(by_key[("app_cpu", "[bold]Chrome[/]")])
+        titles = [str(t) for t in pop.itemTitles()]
+        assert titles[1:] == ["Don't alert for [bold]Chrome[/] for 1 hour", "Never alert for [bold]Chrome[/]"]
+        c.show(("app_memory_gb", "[bold]Chrome[/]"), "t", "m", 0)
+        pop.menu().performActionForItemAtIndex_(2)
+        assert muted == [("[bold]Chrome[/]", None)]
+        assert {card["key"] for card in c._cards} == {("cpu", "system"), ("app_cpu", "(kernel & short-lived)")}
+    finally:
+        c.dismiss_all()

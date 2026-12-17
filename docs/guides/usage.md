@@ -21,7 +21,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **Live** | Gauges, disks, every app by CPU or memory, one row per app and user |
 | **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings, whole or per hour or day |
 | **Alerts** | Alerts and quits of the last 7 days |
-| **Settings** | Every rule and setting, checked before saving |
+| **Settings** | Every rule and setting, and the ignored apps, checked before saving |
 | **Stat Collector** | Whether the Stat Collector runs, Start / Stop, start at login, spike-log's own use |
 
 | Key | Where | Does |
@@ -96,6 +96,17 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 | One app's memory | > 4 GB for 30 s |
 
 Cooldown, unless listed: 10 min.
+
+| Silencing one app | How |
+|---|---|
+| For 1 hour | **Mute** on an app's card, then "Don't alert for <App> for 1 hour"; ends on a restart too |
+| For good | **Mute**, then "Never alert for <App>": adds it to `alerts.ignore_apps`; the Settings tab's Ignored apps lists them, Remove undoes it |
+
+- Only per-app alerts go quiet. Spikes and history are still recorded, and CPU, memory and disk alerts
+  still fire when the app is the top one. System cards have no Mute.
+- `alerts.ignore_apps = ["Google Chrome"]` in `config.toml`: exact names, case and spaces included. Up to
+  200 names of up to 200 characters; blanks and repeats are dropped, and a list that isn't one is ignored
+  with a log line. Changes apply on the next sample. Reset to defaults empties it.
 
 | Alert cards | Default |
 |---|---|

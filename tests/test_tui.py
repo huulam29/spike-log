@@ -807,3 +807,54 @@ async def test_history_filter_narrows_aggregated_rows(tmp_path):
         await _until(pilot, lambda: hv.aggregate == 3600 and 0 < rank.row_count < everything)
         await pilot.press("escape")
         await _until(pilot, lambda: box.value == "" and rank.row_count == everything)
+
+
+async def test_settings_lists_ignored_apps_removes_one_and_keeps_the_rest(tmp_path):
+    from textual.widgets import Button
+
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["[/]", "Zed", "Alpha", "[bold]x"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 4)
+        assert [b.name for b in app.query("#ignored-list .remove")] == ["[/]", "Zed", "Alpha", "[bold]x"]
+        app.query("#ignored-list .remove").first(Button).press()
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 3)
+        added = config.load()
+        added.alerts.ignore_apps.append("Added meanwhile")
+        config.save(added)
+        app.query_one("#cpu-threshold").value = "70"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.threshold == 70)
+        assert config.load().alerts.ignore_apps == ["Zed", "Alpha", "[bold]x", "Added meanwhile"]
+        assert "Saved" in str(app.query_one("#settings-msg").render())
+
+
+async def test_settings_save_without_touching_the_list_keeps_order(tmp_path):
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["Zed", "Alpha", "Mid"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        app.query_one("#cpu-threshold").value = "71"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.threshold == 71)
+        assert config.load().alerts.ignore_apps == ["Zed", "Alpha", "Mid"]
+
+
+async def test_settings_reset_to_defaults_empties_the_ignored_list(tmp_path):
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["Zed"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 1)
+        app.query_one("#defaults").press()
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 0)
+        assert config.load().alerts.ignore_apps == []
+        assert "ignored apps" in str(app.query_one("#settings-msg").render())

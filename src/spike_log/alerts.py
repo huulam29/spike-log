@@ -116,6 +116,14 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
     return checks
 
 
+PER_APP_PREFIX = "app_"
+
+
+def per_app(rule: str, scope: str) -> bool:
+    """True for a rule about one real app; the pseudo-apps of D-005 never have one."""
+    return rule.startswith(PER_APP_PREFIX) and scope not in OTHER_APPS
+
+
 RULE_LABELS = {
     "cpu": "CPU",
     "memory": "Memory",
@@ -130,6 +138,9 @@ class Engine:
         self._state: dict[tuple[str, str], _State] = {}
         self.mutes = Mutes() if mutes is None else mutes
         self._last: float | None = None
+
+    def silenced(self, rule: str, scope: str, cfg: Config) -> bool:
+        return per_app(rule, scope) and scope in cfg.alerts.ignore_apps  # D-058
 
     def evaluate(self, snap: Snapshot, cfg: Config, now: float | None = None) -> Result:
         now = snap.ts if now is None else now
@@ -162,7 +173,7 @@ class Engine:
                                              c.top_apps if peak else None, peak))
             if not cfg.alerts.notifications:
                 continue
-            if self.mutes.is_muted(c.rule, c.scope, now):
+            if self.mutes.is_muted(c.rule, c.scope, now) or self.silenced(c.rule, c.scope, cfg):
                 st.last_alert = float("-inf")  # D-058
                 log.debug("Muted alert: %s %s", c.rule, c.scope)
             elif now - st.last_alert >= c.cfg.cooldown:
