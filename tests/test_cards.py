@@ -161,14 +161,17 @@ def test_monitor_uses_its_alert_sink():
     m.close()
 
 
-def test_menu_items_only_on_per_app_cards():
-    assert cards.menu_items("app_cpu", "Chrome") == [
-        ("Don't alert for Chrome for 1 hour", 3600), ("Never alert for Chrome", None)]
-    assert [t for t, _ in cards.menu_items("app_memory_gb", "[bold]x[/]")][1] == "Never alert for [bold]x[/]"
-    assert cards.menu_items("app_leak", "Café 🎵")
-    for rule, scope in [("cpu", "system"), ("memory", "system"), ("disk_free", "/"), ("more", ""),
-                        ("app_cpu", "(kernel & short-lived)"), ("app_cpu", "(system & short-lived)")]:
-        assert cards.menu_items(rule, scope) == []
+def test_menu_items_snooze_for_every_real_rule_and_mute_only_per_app():
+    assert cards.menu_items("cpu", "system") == [
+        ("Snooze for 15 minutes", "snooze", 900), ("Snooze for 1 hour", "snooze", 3600)]
+    assert cards.menu_items("disk_free", "[/]")[0][1:] == ("snooze", 900)
+    assert cards.menu_items("app_cpu", "Chrome")[2:] == [
+        ("Don't alert for Chrome for 1 hour", "mute", 3600), ("Never alert for Chrome", "mute", None)]
+    assert cards.menu_items("app_memory_gb", "[bold]x[/]")[3][0] == "Never alert for [bold]x[/]"
+    assert len(cards.menu_items("app_leak", "Café 🎵")) == 4
+    for scope in ("(kernel & short-lived)", "(system & short-lived)"):
+        assert [k for _, k, _ in cards.menu_items("app_cpu", scope)] == ["snooze", "snooze"]
+    assert cards.menu_items("more", "") == []
 
 
 def _pull_down(panel):
@@ -177,26 +180,70 @@ def _pull_down(panel):
     return next((v for v in panel.contentView().subviews() if isinstance(v, NSPopUpButton)), None)
 
 
-def test_per_app_card_has_the_pull_down_and_other_cards_do_not():
+def test_cards_have_the_pull_down_except_the_more_card():
     appkit = pytest.importorskip("AppKit")
     if not appkit.NSScreen.screens():
         pytest.skip("no screen")
     appkit.NSApplication.sharedApplication()
-    muted = []
-    c = cards.Cards(lambda: None, lambda name, seconds: muted.append((name, seconds)))
+    muted, snoozed = [], []
+    c = cards.Cards(lambda: None, lambda name, seconds: muted.append((name, seconds)),
+                    lambda rule, scope, seconds: snoozed.append((rule, scope, seconds)))
     try:
         c.show(("app_cpu", "[bold]Chrome[/]"), "t", "m", 0)
         c.show(("cpu", "system"), "High CPU", "m", 0)
-        c.show(("app_cpu", "(kernel & short-lived)"), "t", "m", 0)
+        c.show(("more", ""), "More alerts", "m", 0)
+        c.show(("disk_free", "Macintosh HD"), "Disk", "m", 0)
         by_key = {card["key"]: card["panel"] for card in c._cards}
-        assert _pull_down(by_key[("cpu", "system")]) is None
-        assert _pull_down(by_key[("app_cpu", "(kernel & short-lived)")]) is None
+        assert _pull_down(by_key[("more", "")]) is None
+        titles = [str(t) for t in _pull_down(by_key[("cpu", "system")]).itemTitles()]
+        assert titles == ["Snooze", "Snooze for 15 minutes", "Snooze for 1 hour"]
         pop = _pull_down(by_key[("app_cpu", "[bold]Chrome[/]")])
         titles = [str(t) for t in pop.itemTitles()]
-        assert titles[1:] == ["Don't alert for [bold]Chrome[/] for 1 hour", "Never alert for [bold]Chrome[/]"]
+        assert titles[3:] == ["Don't alert for [bold]Chrome[/] for 1 hour", "Never alert for [bold]Chrome[/]"]
         c.show(("app_memory_gb", "[bold]Chrome[/]"), "t", "m", 0)
-        pop.menu().performActionForItemAtIndex_(2)
-        assert muted == [("[bold]Chrome[/]", None)]
-        assert {card["key"] for card in c._cards} == {("cpu", "system"), ("app_cpu", "(kernel & short-lived)")}
+        pop.menu().performActionForItemAtIndex_(4)
+        assert muted == [("[bold]Chrome[/]", None)] and not snoozed
+        assert {card["key"] for card in c._cards} == {("cpu", "system"), ("more", ""), ("disk_free", "Macintosh HD")}
+        _pull_down(by_key[("disk_free", "Macintosh HD")]).menu().performActionForItemAtIndex_(2)
+        assert snoozed == [("disk_free", "Macintosh HD", 3600)]
+        assert {card["key"] for card in c._cards} == {("cpu", "system"), ("more", "")}
+    finally:
+        c.dismiss_all()
+
+
+def test_a_snooze_only_closes_its_own_card():
+    appkit = pytest.importorskip("AppKit")
+    if not appkit.NSScreen.screens():
+        pytest.skip("no screen")
+    appkit.NSApplication.sharedApplication()
+    snoozed = []
+    c = cards.Cards(lambda: None, None, lambda *a: snoozed.append(a))
+    try:
+        c.show(("app_cpu", "A"), "t", "m", 0)
+        c.show(("app_memory_gb", "A"), "t", "m", 0)
+        pop = _pull_down(next(x["panel"] for x in c._cards if x["key"] == ("app_cpu", "A")))
+        assert [str(t) for t in pop.itemTitles()] == ["Snooze", "Snooze for 15 minutes", "Snooze for 1 hour"]
+        pop.menu().performActionForItemAtIndex_(1)
+        assert snoozed == [("app_cpu", "A", 900)]
+        assert [x["key"] for x in c._cards] == [("app_memory_gb", "A")]
+    finally:
+        c.dismiss_all()
+
+
+def test_an_open_menu_holds_a_timed_card():
+    appkit = pytest.importorskip("AppKit")
+    if not appkit.NSScreen.screens():
+        pytest.skip("no screen")
+    appkit.NSApplication.sharedApplication()
+    c = cards.Cards(lambda: None, None, lambda *a: None)
+    try:
+        c.show(("cpu", "system"), "t", "m", 0, seconds=30)
+        card = c._cards[0]
+        menu = _pull_down(card["panel"]).menu()
+        assert card["timer"] is not None
+        c._menu_state(menu, True)
+        assert card["timer"] is None
+        c._menu_state(menu, False)
+        assert card["timer"] is not None
     finally:
         c.dismiss_all()

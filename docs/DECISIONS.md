@@ -554,7 +554,11 @@ and the engine on the monitor thread (D-015).
 - Resume ends the pause only; snoozes and ignored apps stay.
 - Each muted alert logs at DEBUG; pausing and resuming log at INFO.
 
-Muting an app from its card: a per-app card (rules starting `app_`, never the pseudo-apps of D-005) has a **Mute** pull-down with
+Snoozing from a card: every card except "More alerts" has a **Snooze** pull-down with "Snooze for 15 minutes" and
+"Snooze for 1 hour", which snoozes that one (rule, scope) in the shared mutes and closes the card. The item list is
+one pure function in `cards.py`. An open pull-down counts as the pointer being over the card (D-053).
+
+Muting an app from its card: a per-app card (rules starting `app_`, never the pseudo-apps of D-005) adds to the pull-down
 "Don't alert for <App> for 1 hour" and "Never alert for <App>". Both only stop alerts: spikes and history
 are still recorded for the app (History keeps the truth), and nothing about the app itself is touched (P2).
 - The hour is a per-app entry in the shared mutes and is saved with them. "Never" is the permanent list

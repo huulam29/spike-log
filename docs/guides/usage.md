@@ -103,13 +103,14 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 
 Cooldown, unless listed: 10 min.
 
-| Silencing one app | How |
+| Silencing from a card | How |
 |---|---|
-| For 1 hour | **Mute** on an app's card, then "Don't alert for <App> for 1 hour"; kept through a restart |
-| For good | **Mute**, then "Never alert for <App>": adds it to `alerts.ignore_apps`; the Settings tab's Ignored apps lists them, Remove undoes it |
+| One rule and scope | **Snooze** on any card, then "Snooze for 15 minutes" or "Snooze for 1 hour"; other rules, volumes and apps keep alerting, and a restart keeps it |
+| One app, 1 hour | **Snooze**, then "Don't alert for <App> for 1 hour"; kept through a restart |
+| One app, for good | **Snooze**, then "Never alert for <App>": adds it to `alerts.ignore_apps`; the Settings tab's Ignored apps lists them, Remove undoes it |
 
 - Only per-app alerts go quiet. Spikes and history are still recorded, and CPU, memory and disk alerts
-  still fire when the app is the top one. System cards have no Mute.
+  still fire when the app is the top one. System cards offer only the two snoozes, and the "More alerts" card has no Snooze. Alerts shown as banners (**Keep alerts on screen** off) have no buttons, so no Snooze.
 - `alerts.ignore_apps = ["Google Chrome"]` in `config.toml`: exact names, case and spaces included. Up to
   200 names of up to 200 characters; blanks and repeats are dropped, and a list that isn't one is ignored
   with a log line. Changes apply on the next sample. Reset to defaults empties it.

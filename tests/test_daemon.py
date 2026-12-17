@@ -457,3 +457,15 @@ def test_silence_app_always_writes_the_config_and_the_next_sample_uses_it():
     assert m.cfg.alerts.ignore_apps == ["Google Chrome"]
     assert "Google Chrome" not in m.mutes.muted_apps(time.time()), "the permanent list is not a timed mute"
     m.close()
+
+
+def test_snooze_silences_one_rule_and_scope_and_saves_it():
+    from spike_log import mutes
+
+    m = Monitor()
+    m.snooze("disk_free", "Macintosh HD", 900)
+    now = time.time()
+    assert m.mutes.is_muted("disk_free", "Macintosh HD", now)
+    assert not m.mutes.is_muted("disk_free", "Other", now) and not m.mutes.is_muted("cpu", "system", now)
+    assert mutes.load().is_muted("disk_free", "Macintosh HD", now)
+    m.close()
