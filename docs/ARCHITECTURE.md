@@ -72,6 +72,7 @@ src/spike_log/
   apps.py             process → app name
   mempressure.py      memory pressure
   alerts.py           alert rules and spikes (pure logic)
+  leak.py             finds apps whose memory keeps growing (pure logic)
   cards.py            alert cards
   notify.py           notifications
   store.py            SQLite history
@@ -144,6 +145,8 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - The rules are pure logic, tested without I/O (D-013).
 - Pausing alerts from the menu silences them only; spikes are still recorded.
 - A burst of alerts is shown as one "More alerts" (D-047).
+- An app whose memory keeps growing for hours is found from the history database every 10 minutes, not
+  every sample, and goes through the same path (D-060).
 
 ### 4.6 Spikes
 
@@ -236,5 +239,6 @@ waits for the state it checks (D-041). Running it: [guides/development.md](guide
 - `kernel_task`, and processes that start and end between two samples, count only under
   **(kernel & short-lived)**.
 - System processes read through `ps` show resident memory, not footprint.
-- Apps below the recording limits read as idle; idle and not running look the same.
+- Apps below the recording limits read as idle; idle and not running look the same. The memory growth
+  alert cannot see them either (D-060).
 - Seeing system processes depends on `/bin/ps` staying setuid root.

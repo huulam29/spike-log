@@ -1,8 +1,9 @@
 """Alert engine: sustained-threshold rules with cooldown, plus spike tracking (D-013)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from . import leak as leak_mod
 from . import mempressure
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
@@ -109,6 +110,15 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                                     f"{app.name} is using a lot of memory",
                                     f"{app.name}: {gb:.1f} GB (limit {a.app_memory_gb.threshold:g} GB)",
                                     _apps([app], "mem")))
+    if a.leak.enabled:
+        engine_rule = replace(a.leak, duration=0)
+        for name, lk in snap.leaks.items():
+            hours = f"{lk.hours:g}"
+            checks.append(Check("app_leak", name, lk.end / GB, a.leak.threshold, True, engine_rule,
+                                f"{name} keeps growing in memory",
+                                f"{name}: memory grew from {leak_mod.fmt_memory(lk.start)} to "
+                                f"{leak_mod.fmt_memory(lk.end)} over {hours} h",
+                                [{"app": name, "cpu": 0.0, "rss": lk.end, "kind": "mem"}]))
     return checks
 
 
@@ -118,6 +128,8 @@ RULE_LABELS = {
     "disk_free": "Disk free",
     "app_cpu": "App CPU",
     "app_memory_gb": "App memory",
+    "app_leak": "App memory growth",
+    "leak": "App memory growth",
 }
 
 

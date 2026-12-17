@@ -9,6 +9,13 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Memory growth alert**: an alert when one app's memory keeps growing for hours (by default 300 MB
+  over 3 h), such as "Safari: memory grew from 1.2 GB to 2.8 GB over 3 h". A jump that stays flat, a
+  rise and fall, or a restarted app does not alert. It has its own row in Settings and its spikes open
+  the app's history. Apps below the history recording limits are not seen.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

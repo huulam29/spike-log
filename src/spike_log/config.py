@@ -46,6 +46,7 @@ class Alerts:
     disk_free: Rule = field(default_factory=lambda: Rule(threshold=10, duration=0, cooldown=3600))
     app_cpu: Rule = field(default_factory=lambda: Rule(threshold=80, duration=120))
     app_memory_gb: Rule = field(default_factory=lambda: Rule(threshold=4, duration=30))
+    leak: Rule = field(default_factory=lambda: Rule(threshold=300, duration=10800, cooldown=21600))
 
 
 @dataclass
@@ -57,7 +58,7 @@ class Config:
         return asdict(self)
 
 
-RULE_NAMES = ("cpu", "memory", "disk_free", "app_cpu", "app_memory_gb")
+RULE_NAMES = ("cpu", "memory", "disk_free", "app_cpu", "app_memory_gb", "leak")
 
 
 LIMITS: dict[str, tuple[float, float, type]] = {
@@ -72,6 +73,8 @@ LIMITS: dict[str, tuple[float, float, type]] = {
     "alerts.disk_free.threshold": (0, 100, float),
     "alerts.app_cpu.threshold": (0, 100_000, float),
     "alerts.app_memory_gb.threshold": (0, 100_000, float),
+    "alerts.leak.threshold": (1, 100_000, float),
+    "alerts.leak.duration": (7200, 86400, int),
     "alerts.card_seconds": (0, 86400, int),
     "duration": (0, 86400, int),
     "cooldown": (0, 30 * 86400, int),

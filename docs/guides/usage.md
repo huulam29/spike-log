@@ -89,8 +89,16 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 | Disk free, per volume | < 10%, at once, 1 h cooldown |
 | One app's CPU | > 80% for 2 min |
 | One app's memory | > 4 GB for 30 s |
+| One app's memory keeps growing | > 300 MB over 3 h, 6 h cooldown |
 
 Cooldown, unless listed: 10 min.
+
+The memory growth rule (`alerts.leak`) reads the history database every 10 minutes. Its `duration` is the
+hours to look at (2 h to 24 h, in seconds) and its `threshold` the growth in MB (1 to 100,000). It alerts
+when memory rose slice by slice over the window and is still at its peak: a jump that stays flat, a
+browser's rise and fall, and an app that restarted do not. It cannot see apps below the history recording
+limits above, and a sleep longer than the window delays it until the window refills. It only alerts;
+spike-log never quits anything on its own.
 
 | Alert cards | Default |
 |---|---|

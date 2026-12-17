@@ -533,3 +533,30 @@ keys that typing into the box never triggers. Each tab keeps its own filter, not
 - The charts and spike-log's own usage are never filtered: they describe the whole Mac.
 - Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
   the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
+
+### D-060: Memory growth is found from the database every 10 minutes
+An app that leaks grows for hours, which a sample every 5 s cannot show and per-app state in the daemon
+would have to keep (D-012). The Monitor instead reads the last hours of `app_usage` at most every 10
+minutes (and again after a sleep), one grouped query for the peak memory of each app per 5 minutes,
+runs the pure function in `leak.py` and keeps the verdict as a set of at most 20 apps, the biggest
+growth first. The set rides on the Snapshot, so the engine's cooldown, pause, spikes and burst limit
+(D-047) apply as to any per-app rule: `app_leak`. Nothing is kept per app between checks, and a restart
+of the daemon loses nothing because the data is in the database. If the database fails the verdict is
+empty and the failure is logged once (D-048).
+- **Config:** `alerts.leak` is a Rule. `duration` is the window in seconds (default 3 h, 2 h to 24 h),
+  `threshold` the growth in MB (default 300, 1 to 100,000), cooldown 6 h. The engine sees the rule with
+  a duration of 0, since the window is already behind it.
+- **The test:** the window is cut into one-hour slices. Each slice's peak must be at least 97% of the
+  previous one, the last slice must rise by at least the threshold ÷ (4 × slices), the
+  growth from the first to the last value must reach the threshold, the latest value must be within 3%
+  of the window's peak, and no single 5-minute step may carry more than 40% of the growth. A jump that
+  stays flat, a sawtooth and a browser that grew once all fail one of these.
+- **Restart:** a drop of more than 30% between two points starts the series again after it, so the
+  window must fill again.
+- **Sleep:** a gap of more than 15 minutes counts as one step, so it neither counts as time nor resets
+  the series. The window needs 80% of its points. Rows are read back twice the window, so a sleep longer
+  than the window delays detection until it refills; it never causes an alert.
+- **Not seen:** apps below the recording limits (`app_min_cpu`, `app_min_mem_mb`) have no rows and read
+  as idle (ARCHITECTURE §10). Pseudo-apps (D-005) and spike-log itself (D-047) are skipped. An app that
+  quits has no recent row and is not reported.
+- It only alerts. Nothing is quit automatically (P2).

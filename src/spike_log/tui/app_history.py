@@ -153,7 +153,7 @@ class AppHistoryScreen(Screen):
             share = f"{mine['cpu']:.0f}% CPU, {fmt_bytes(mine['rss'])}" if mine else ""
             if sp.rule == "disk_free":
                 peak = f"{sp.peak:.0f}% free"
-            elif sp.rule == "app_memory_gb":
+            elif sp.rule in ("app_memory_gb", "app_leak"):
                 peak = f"{sp.peak:.1f} GB"
             else:
                 peak = f"{sp.peak:.0f}%"
