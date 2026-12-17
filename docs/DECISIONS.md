@@ -669,3 +669,20 @@ The top of History says how yesterday went, so a glance answers "was the Mac tro
 - Like the charts, it describes the whole Mac: the range picker, Aggregate and the filter of D-057 do not
   change it.
 - The app name is inserted as plain text (D-055).
+
+### D-063: A key list that is built from the bindings
+**?** opens a list of the keys that work where you are: the current tab's, then the ones that work
+everywhere. On an app's history screen it lists that screen's keys instead.
+- The list is read from the `BINDINGS` of the app, the tab views, the chart and the history screen, hidden
+  ones included, so a new binding appears without anyone retyping it. Keys that are not bindings (Enter on
+  a row is a message handler) are one table, `EXTRA` in `tui/keys_help.py`.
+- A test compares those keys with the Keys table in usage.md both ways: a key in the code but not in the
+  document, or in the document but not in the list, fails it.
+- **?** is a character. In the filter box, a Settings number box and a Select (open or closed) it is
+  typed, not a command, as with the other dashboard keys (D-057): `check_action` refuses it while the focus
+  is in one.
+- It is not offered in the quit dialog, which keeps its confirmation alone (D-033, D-034).
+- The list is a modal screen over the tabs: they keep refreshing underneath, and their tables, scroll
+  positions and filters stay as they were (D-030).
+- Textual's own key panel is not used: it lists only the bindings shown in the footer, and has no place
+  for the keys that are not bindings.

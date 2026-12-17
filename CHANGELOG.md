@@ -30,6 +30,8 @@ Versions and releases: docs/guides/releasing.md.
   together with Disk free.
 - The History tab opens with a line for yesterday, such as "Yesterday: 4 spikes, mostly Chrome", or "no spikes"
   or "no data" when spike-log was not recording.
+- Press **?** in the dashboard to list the keys that work on the tab you are on, or on an app's history
+  screen; **?** or **Esc** closes the list. The footer shows the hint.
 
 ### Changed
 

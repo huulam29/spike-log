@@ -28,11 +28,13 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 |---|---|---|
 | **1**-**5** | Anywhere | Switch tab |
 | **q** | Anywhere | Quit the dashboard |
+| **?** | Live, History, Alerts, Settings, Stat Collector, an app's history | List the keys that work here; **?** or Esc closes the list |
 | **s** | Live | Sort by CPU or memory |
 | **r** | Live | Hide or show the apps that run as root |
+| **r** | History | Reload |
 | **a** | History | Aggregate the app rankings: off, per hour, per day (also the Aggregate picker) |
 | **Enter** | An app in Live, a History ranking, a per-app spike | Open that app's history: 1h to 7d, averages, peaks, its spikes |
-| **Esc** | An app's history | Go back |
+| **Esc** / **q** | An app's history | Go back |
 | **←** / **→**, with shift ×10 | History chart | Move the time cursor; Details shows the top apps then |
 | **k** | Live, an app's history | Kill-it: quit the app, after you confirm |
 | **/** | Live, History | Filter apps: type part of a name, any case; Enter goes back to the table |

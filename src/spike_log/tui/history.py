@@ -48,10 +48,10 @@ class Chart(PlotextPlot):
 
     can_focus = True
     BINDINGS = [
-        Binding("left", "move(-1)", "Earlier", show=False),
-        Binding("right", "move(1)", "Later", show=False),
-        Binding("shift+left", "move(-10)", "Earlier x10", show=False),
-        Binding("shift+right", "move(10)", "Later x10", show=False),
+        Binding("left", "move(-1)", "Cursor earlier", show=False),
+        Binding("right", "move(1)", "Cursor later", show=False),
+        Binding("shift+left", "move(-10)", "Cursor earlier ×10", show=False),
+        Binding("shift+right", "move(10)", "Cursor later ×10", show=False),
     ]
 
     def action_move(self, step: int) -> None:
