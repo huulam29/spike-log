@@ -19,7 +19,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | Tab | Shows |
 |---|---|
 | **Live** | Gauges, disks, every app by CPU or memory, one row per app and user |
-| **History** | CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings, whole or per hour or day |
+| **History** | A line for yesterday (spikes and the app most often named, D-062); CPU and memory over 1h, 24h or 7d; the top apps at any moment; spikes; app rankings, whole or per hour or day |
 | **Alerts** | Alerts and quits of the last 7 days |
 | **Settings** | Every rule and setting, checked before saving |
 | **Stat Collector** | Whether the Stat Collector runs, Start / Stop, start at login, spike-log's own use |
@@ -39,7 +39,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | **Esc** | Live, History, with a filter set | Clear the filter |
 
 The filter narrows Live's app table, and History's spikes and app rankings (Aggregate on or off), to apps
-whose name contains the text. Each tab keeps its own filter; History's charts always show the whole Mac.
+whose name contains the text. Each tab keeps its own filter; History's charts and yesterday's line always show the whole Mac.
 
 Opening the dashboard never starts the Stat Collector.
 

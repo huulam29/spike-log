@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths
-from .collector import Snapshot
+from .collector import OTHER_APPS, Snapshot
 
 log = logging.getLogger(__name__)
 SCHEMA_VERSION = 2
@@ -80,6 +80,13 @@ class Spike:
     end_ts: float | None
     peak: float
     top_apps: list[dict]
+
+
+@dataclass
+class DaySummary:
+    samples: int
+    spikes: int
+    main_app: str | None
 
 
 class Store:
@@ -298,6 +305,29 @@ class Store:
             for r in rows
         ]
 
+    def day_summary(self, start: float, end: float) -> DaySummary:
+        """Samples and spikes that started in [start, end), and the app named first in the most spikes (D-062)."""
+        rows = self.db.execute(
+            """SELECT n.samples, s.rule, s.scope, s.peak, s.top_apps
+               FROM (SELECT COUNT(*) AS samples FROM samples WHERE ts>=:start AND ts<:end) n
+               LEFT JOIN spikes s ON s.start_ts>=:start AND s.start_ts<:end""",
+            {"start": start, "end": end},
+        ).fetchall()
+        counts: dict[str, int] = {}
+        peaks: dict[str, float] = {}
+        spikes = 0
+        for r in rows:
+            if r["rule"] is None:
+                continue
+            spikes += 1
+            app = _spike_app(r["rule"], r["scope"], r["top_apps"])
+            if app is None:
+                continue
+            counts[app] = counts.get(app, 0) + 1
+            peaks[app] = max(peaks.get(app, r["peak"]), r["peak"])
+        main = min(counts, key=lambda a: (-counts[a], -peaks[a], a), default=None)
+        return DaySummary(rows[0]["samples"], spikes, main)
+
     def alerts(self, since: float, limit: int = 500) -> list[sqlite3.Row]:
         return self.db.execute(
             "SELECT * FROM alerts WHERE ts>=? ORDER BY ts DESC LIMIT ?", (since, limit)
@@ -399,6 +429,18 @@ class Store:
     def latest_sample_ts(self) -> float | None:
         row = self.db.execute("SELECT MAX(ts) AS t FROM samples").fetchone()
         return row["t"] if row else None
+
+
+def _spike_app(rule: str, scope: str, top_apps: str | None) -> str | None:
+    if rule.startswith("app_"):
+        name = scope
+    else:
+        try:
+            first = json.loads(top_apps or "[]")[0]
+            name = first["app"]
+        except (ValueError, LookupError, TypeError):
+            return None
+    return name if isinstance(name, str) and name not in OTHER_APPS else None
 
 
 def quarantine(path: Path, exc: Exception) -> None:

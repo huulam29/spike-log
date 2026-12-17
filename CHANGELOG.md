@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- The History tab opens with a line for yesterday, such as "Yesterday: 4 spikes, mostly Chrome", or "no spikes"
+  or "no data" when spike-log was not recording.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

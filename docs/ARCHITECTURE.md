@@ -186,7 +186,7 @@ One file in WAL mode. The daemon writes; the dashboard reads, and writes only it
 | Tab | Shows |
 |---|---|
 | **Live** | Gauges, disks, every app by CPU or memory (D-042), filtered by name (D-057) |
-| **History** | CPU and memory chart over 1h, 24h or 7d, spikes, app rankings (whole or per hour or day, D-056), both filtered by name (D-057), spike-log itself (D-032) |
+| **History** | Yesterday's spike count and main app (D-062), CPU and memory chart over 1h, 24h or 7d, spikes, app rankings (whole or per hour or day, D-056), both filtered by name (D-057), spike-log itself (D-032) |
 | **Alerts** | Alerts and quits of the last 7 days |
 | **Settings** | Every rule and setting, checked before saving (D-028) |
 | **Stat Collector** | Status, Start / Stop, start at login, spike-log's own use |

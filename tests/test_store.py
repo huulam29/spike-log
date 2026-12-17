@@ -1,7 +1,7 @@
 import sqlite3
 
 from helpers import snap
-from spike_log.store import Store
+from spike_log.store import DaySummary, Store
 
 
 def test_snapshot_queries_and_prune(tmp_path):
@@ -218,3 +218,56 @@ def test_app_buckets_filter_by_app_name(tmp_path):
     assert [(r["app"], r["bucket"], r["spikes"]) for r in rows] == [("Xcode", base + 3600, 0), ("Xcode", base, 1)]
     assert {r["app"] for r in st.app_buckets(base, "cpu", 86400, match="%_")} == {"50%_off"}
     assert len(st.app_buckets(base, "cpu", 3600)) == 8
+
+
+def _spike(st, rule, scope, start, peak, apps):
+    top = [{"app": a, "cpu": 1, "rss": 1, "kind": "cpu"} for a in apps]
+    return st.open_spike(rule, scope, start, peak, top)
+
+
+def _day_store(tmp_path):
+    st = Store(tmp_path / "h.db")
+    st.add_snapshot(snap(1500), top_n=5)
+    return st
+
+
+def test_day_summary_counts_spikes_by_start_time(tmp_path):
+    st = _day_store(tmp_path)
+    _spike(st, "cpu", "system", 999.0, 90, ["Before"])
+    _spike(st, "cpu", "system", 1000.0, 90, ["Chrome"])
+    _spike(st, "cpu", "system", 1999.0, 90, ["Chrome"])
+    _spike(st, "cpu", "system", 1500.0, 90, ["Safari"])
+    _spike(st, "cpu", "system", 2000.0, 90, ["After"])
+    day = st.day_summary(1000.0, 2000.0)
+    assert (day.samples, day.spikes, day.main_app) == (1, 3, "Chrome")
+    assert st.day_summary(1000.0, 2000.0).spikes == 3, "an ongoing spike counts once"
+
+
+def test_day_summary_states(tmp_path):
+    st = Store(tmp_path / "h.db")
+    assert st.day_summary(0, 100) == DaySummary(0, 0, None)
+    st.add_snapshot(snap(50), top_n=5)
+    assert (st.day_summary(0, 100).samples, st.day_summary(0, 100).spikes) == (1, 0)
+    assert st.day_summary(0, 100).main_app is None
+
+
+def test_day_summary_main_app_rules(tmp_path):
+    st = _day_store(tmp_path)
+    for rule, scope, apps in [("cpu", "system", ["Chrome"]), ("cpu", "system", ["Chrome"]),
+                              ("cpu", "system", ["Safari", "Chrome"]), ("app_cpu", "Safari", [])]:
+        _spike(st, rule, scope, 1100.0, 80, apps)
+    assert st.day_summary(1000.0, 2000.0).main_app == "Chrome", "tie on 2 and 2 and on peak goes to the name"
+    st.db.execute("UPDATE spikes SET peak=95 WHERE scope='Safari'")
+    assert st.day_summary(1000.0, 2000.0).main_app == "Safari", "tie on 2 and 2 goes to the higher peak"
+    _spike(st, "cpu", "system", 1100.0, 10, ["Chrome"])
+    assert st.day_summary(1000.0, 2000.0).main_app == "Chrome", "most spikes first"
+
+
+def test_day_summary_ignores_pseudo_apps_and_damaged_apps(tmp_path):
+    st = _day_store(tmp_path)
+    _spike(st, "cpu", "system", 1100.0, 90, ["(kernel & short-lived)", "Safari"])
+    _spike(st, "cpu", "system", 1200.0, 90, ["(system & short-lived)"])
+    sid = _spike(st, "cpu", "system", 1300.0, 90, ["Safari"])
+    st.db.execute("UPDATE spikes SET top_apps='{broken' WHERE id=?", (sid,))
+    day = st.day_summary(1000.0, 2000.0)
+    assert (day.spikes, day.main_app) == (3, None)

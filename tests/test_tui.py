@@ -807,3 +807,90 @@ async def test_history_filter_narrows_aggregated_rows(tmp_path):
         await _until(pilot, lambda: hv.aggregate == 3600 and 0 < rank.row_count < everything)
         await pilot.press("escape")
         await _until(pilot, lambda: box.value == "" and rank.row_count == everything)
+
+
+def test_yesterday_bounds_follow_the_local_day(monkeypatch):
+    import os
+    from datetime import datetime
+
+    from spike_log.tui.history import yesterday_bounds
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        for day, hours in (("2026-03-09", 23), ("2026-11-02", 25), ("2026-06-10", 24)):
+            now = datetime.fromisoformat(f"{day}T00:00:30").timestamp()
+            start, end = yesterday_bounds(now)
+            assert (end - start) / 3600 == hours, day
+            assert datetime.fromtimestamp(end).isoformat() == f"{day}T00:00:00"
+        late = datetime.fromisoformat("2026-06-10T23:59:59").timestamp()
+        assert yesterday_bounds(late) == yesterday_bounds(late - 3600)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+        assert os.environ.get("TZ") is None
+
+
+def test_daily_line_texts():
+    from spike_log.store import DaySummary
+    from spike_log.tui.history import daily_line
+
+    assert daily_line(DaySummary(0, 0, None)).plain == "Yesterday: no data"
+    assert daily_line(DaySummary(5, 0, None)).plain == "Yesterday: no spikes"
+    assert daily_line(DaySummary(5, 1, "Safari")).plain == "Yesterday: 1 spike, mostly Safari"
+    assert daily_line(DaySummary(5, 4, "Chrome")).plain == "Yesterday: 4 spikes, mostly Chrome"
+    assert daily_line(DaySummary(5, 2, None)).plain == "Yesterday: 2 spikes"
+    for name in MARKUP_NAMES:
+        assert daily_line(DaySummary(5, 2, name)).plain == f"Yesterday: 2 spikes, mostly {name}"
+
+
+class CountingStore(Store):
+    queries = 0
+
+    def day_summary(self, start, end):
+        self.queries += 1
+        return super().day_summary(start, end)
+
+
+async def test_history_daily_line(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from spike_log.tui import history
+
+    st = CountingStore(tmp_path / "h.db")
+    noon = datetime.fromisoformat("2026-06-10T12:00:00").timestamp()
+    yesterday = noon - 86400
+    st.add_snapshot(snap(yesterday), top_n=5)
+    st.open_spike("cpu", "system", yesterday, 90, [{"app": "[bold]x", "cpu": 1, "rss": 1, "kind": "cpu"}])
+    monkeypatch.setattr(history.time, "time", lambda: noon)
+    app = SpikeLogApp(store=st)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause(0.5)
+        assert st.queries == 0, "queried while History was hidden"
+        daily = app.query_one("#hist-daily")
+        await pilot.press("2")
+        await _until(pilot, lambda: "Yesterday" in str(daily.render()))
+        assert str(daily.render()) == "Yesterday: 1 spike, mostly [bold]x"
+        app.query_one("#hist-range").value = 3600
+        app.query_one("#hist-agg").value = 3600
+        app.query_one("#hist-filter").value = "zzz"
+        await pilot.pause(0.3)
+        assert str(daily.render()) == "Yesterday: 1 spike, mostly [bold]x"
+        monkeypatch.setattr(history.time, "time", lambda: noon + 86400)
+        app.query_one(HistoryView).load()
+        await _until(pilot, lambda: "no data" in str(daily.render()))
+        await pilot.press("1")
+        queries = st.queries
+        await pilot.pause(0.3)
+        assert st.queries == queries
+
+
+async def test_history_daily_line_on_a_damaged_file():
+    from spike_log import paths
+
+    paths.db_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.db_file().write_bytes(b"not a database" * 1000)
+    app = SpikeLogApp()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("2")
+        await _until(pilot, lambda: "Yesterday: no data" in str(app.query_one("#hist-daily").render()))
