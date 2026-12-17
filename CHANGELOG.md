@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- `spike-log doctor` checks the login item, `/bin/ps`, the history database and the Command Line Tools,
+  names a fix for each problem, and changes nothing.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

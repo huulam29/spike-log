@@ -77,6 +77,7 @@ src/spike_log/
   store.py            SQLite history
   config.py           settings, their limits, reload
   control.py          start, stop, status, start at login
+  doctor.py           `spike-log doctor`: read-only health checks
   selfusage.py        spike-log's own CPU and memory
   proccontrol.py      Quit / Force Quit on request
   paths.py            file locations

@@ -1,4 +1,4 @@
-"""Command line entry point: `spike-log [tui|start|stop|daemon|install-agent|uninstall-agent|status|config]`."""
+"""Command line entry point: `spike-log <command>`, see `spike-log --help`."""
 from __future__ import annotations
 
 import argparse
@@ -88,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="show whether the Stat Collector runs, and file locations")
     sub.add_parser("config", help="print the config file path (creates it with defaults)")
     sub.add_parser("cleanup", help="delete expired history and compact the database now (also runs daily)")
+    sub.add_parser("doctor", help="check the login item, /bin/ps, the history and the Command Line Tools (read-only, "
+                   "no network)")
     args = ap.parse_args(argv)
 
     if args.cmd in (None, "tui"):
@@ -110,6 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         return status()
     if args.cmd == "cleanup":
         return cleanup()
+    if args.cmd == "doctor":
+        from . import doctor
+
+        return doctor.run()
     if args.cmd == "config":
         print(config_mod.ensure_exists())
         return 0
