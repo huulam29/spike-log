@@ -23,6 +23,10 @@ def db_file() -> Path:
     return data_dir() / "history.db"
 
 
+def mutes_file() -> Path:
+    return data_dir() / "mutes.json"
+
+
 def log_dir() -> Path:
     return Path(os.environ.get("SPIKE_LOG_LOG_DIR", HOME / "Library" / "Logs" / "spike-log"))
 

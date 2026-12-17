@@ -1,11 +1,15 @@
 """Alert engine: sustained-threshold rules with cooldown, plus spike tracking (D-013)."""
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 from . import mempressure
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
+from .mutes import Mutes
+
+log = logging.getLogger(__name__)
 
 GB = 1024**3
 CLEAR_AFTER_SECONDS = 10.0
@@ -122,13 +126,10 @@ RULE_LABELS = {
 
 
 class Engine:
-    def __init__(self) -> None:
+    def __init__(self, mutes: Mutes | None = None) -> None:
         self._state: dict[tuple[str, str], _State] = {}
-        self.paused_until: float = 0.0
+        self.mutes = Mutes() if mutes is None else mutes
         self._last: float | None = None
-
-    def paused(self, now: float) -> bool:
-        return now < self.paused_until
 
     def evaluate(self, snap: Snapshot, cfg: Config, now: float | None = None) -> Result:
         now = snap.ts if now is None else now
@@ -159,7 +160,12 @@ class Engine:
                     st.peak = c.value
                 res.spikes.append(SpikeEvent("update", c.rule, c.scope, now, c.value,
                                              c.top_apps if peak else None, peak))
-            if now - st.last_alert >= c.cfg.cooldown and not self.paused(now) and cfg.alerts.notifications:
+            if not cfg.alerts.notifications:
+                continue
+            if self.mutes.is_muted(c.rule, c.scope, now):
+                st.last_alert = float("-inf")  # D-058
+                log.debug("Muted alert: %s %s", c.rule, c.scope)
+            elif now - st.last_alert >= c.cfg.cooldown:
                 st.last_alert = now
                 res.alerts.append(Alert(now, c.rule, c.scope, c.value, c.threshold, c.title, c.message))
         for key in [k for k in self._state if k not in seen]:

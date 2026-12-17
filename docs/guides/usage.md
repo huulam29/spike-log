@@ -58,6 +58,10 @@ users' processes. Every quit is listed in the Alerts tab. spike-log never quits 
 The title shows `C 23% M 61%`. The menu has disk space, top apps, recent alerts, Pause alerts, Open
 dashboard, Edit config, spike-log's own use and Quit.
 
+**Pause alerts** offers For 15 minutes, For 1 hour, Until tomorrow (the next midnight), Until resumed and
+Resume. While paused the title ends with ⏸ and the item reads "Paused until 14:05". Nothing is shown or
+listed in the Alerts tab, but History still records spikes. When the pause ends, a rule still over its
+limit alerts on the next sample. A pause survives a restart, and `spike-log status` shows it.
 ## Files
 
 | Path | Contents |
@@ -66,6 +70,7 @@ dashboard, Edit config, spike-log's own use and Quit.
 | `~/Library/Application Support/spike-log/history.db` (+ `-wal`, `-shm`) | SQLite history, pruned to 7 days |
 | `~/Library/Application Support/spike-log/daemon.lock` | Keeps the Stat Collector to one copy; holds its PID |
 | `~/Library/Application Support/spike-log/guard.json` | When and why spike-log last stopped itself |
+| `~/Library/Application Support/spike-log/mutes.json` | Alert pause and other mutes that have not ended |
 | `~/Library/Logs/spike-log/` | `spike-log.log` (errors, alerts, state changes; `SPIKE_LOG_DEBUG=1` for more), launchd's `stdout.log` / `stderr.log`, `stall-threads.txt` after a stall |
 | `~/Library/LaunchAgents/com.spike-log.agent.plist` | Only while start at login is on |
 | `~/.local/bin/spike-log` | Link to the launcher, git checkout installs only |

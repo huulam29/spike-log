@@ -20,6 +20,7 @@ import psutil
 from . import __version__, control, notify, paths, procinfo
 from . import config as config_mod
 from . import guard as guard_mod
+from . import mutes as mutes_mod
 from . import store as store_mod
 from .alerts import GAP_INTERVALS, MIN_GAP_SECONDS, Alert, Engine, Result, SpikeEvent
 from .collector import SELF_APP, AppUsage, Collector, Snapshot
@@ -102,7 +103,8 @@ class Monitor:
         self.watcher = config_mod.Watcher()
         self.collector = Collector(system_processes=self.cfg.sampling.system_processes)
         self.store: Store | None = None
-        self.engine = Engine()
+        self.mutes = mutes_mod.load()
+        self.engine = Engine(self.mutes)
         self.window = _Window()
         self.last_history = time.time()
         self.last_prune = 0.0
@@ -583,7 +585,9 @@ def run_menubar(to_file: bool) -> int:
             self.alerts_menu = rumps.MenuItem("Recent alerts")
             self.alerts_menu.add(rumps.MenuItem("No alerts yet"))
             self.pause_menu = rumps.MenuItem("Pause alerts")
+            self.pause_menu.add(rumps.MenuItem("For 15 minutes", callback=self.pause_quarter))
             self.pause_menu.add(rumps.MenuItem("For 1 hour", callback=self.pause_hour))
+            self.pause_menu.add(rumps.MenuItem("Until tomorrow", callback=self.pause_tomorrow))
             self.pause_menu.add(rumps.MenuItem("Until resumed", callback=self.pause_forever))
             self.pause_menu.add(rumps.MenuItem("Resume", callback=self.resume))
             self.mem_item = rumps.MenuItem("")
@@ -610,6 +614,7 @@ def run_menubar(to_file: bool) -> int:
             self.menu._menu.setDelegate_(self._delegate)
             self._alert_count = 0
             self._title = ""
+            self._was_paused = mon.mutes.paused(time.time())
             self.timer = rumps.Timer(self.on_tick, mon.cfg.sampling.live_interval)
             self.timer.start()
             self._set_tolerance()
@@ -627,7 +632,10 @@ def run_menubar(to_file: bool) -> int:
                 self._set_tolerance()
             if snap is None:
                 return
-            paused = mon.engine.paused(time.time())
+            paused = mon.mutes.paused(time.time())
+            if self._was_paused and not paused:
+                log.info("Alerts pause ended")
+            self._was_paused = paused
             title = f"C {snap.cpu:.0f}% M {snap.mem_percent:.0f}%" + (" ⏸" if paused else "")
             if title != self._title:
                 self._title = self.title = title
@@ -646,6 +654,9 @@ def run_menubar(to_file: bool) -> int:
             for item, a in zip(self.app_items, snap.top_cpu(3) + [None] * 3, strict=False):
                 item.title = f"   {a.name}  {a.cpu:.0f}%  {_fmt_bytes(a.rss)}" if a else ""
                 item.hidden = a is None
+            until = mon.mutes.paused_until(time.time())
+            self.pause_menu.title = ("Pause alerts" if until is None
+                                     else f"Paused until {mutes_mod.describe_until(until, time.time())}")
             slower = f", sampling {mon.guard.slowdown}× less often" if mon.guard.slowdown > 1 else ""
             self.self_item.title = f"spike-log itself: {me.summary()} (last minute){slower}"
             if mon.alert_seq != self._alert_count:
@@ -654,16 +665,31 @@ def run_menubar(to_file: bool) -> int:
                 for ts, msg in mon.recent():
                     self.alerts_menu.add(rumps.MenuItem(f"{time.strftime('%H:%M', time.localtime(ts))}  {msg}"))
 
+        def _paused(self, what: str) -> None:
+            mutes_mod.save(mon.mutes)
+            self._was_paused = True
+            log.info("Alerts paused %s", what)
+
+        def pause_quarter(self, _):
+            mon.mutes.pause_for(900, time.time())
+            self._paused("for 15 minutes")
+
         def pause_hour(self, _):
-            mon.engine.paused_until = time.time() + 3600
-            log.info("Alerts paused for 1 hour")
+            mon.mutes.pause_for(3600, time.time())
+            self._paused("for 1 hour")
+
+        def pause_tomorrow(self, _):
+            mon.mutes.pause_until_tomorrow(time.time())
+            self._paused("until tomorrow")
 
         def pause_forever(self, _):
-            mon.engine.paused_until = float("inf")
-            log.info("Alerts paused until resumed")
+            mon.mutes.pause(mutes_mod.FOREVER)
+            self._paused("until resumed")
 
         def resume(self, _):
-            mon.engine.paused_until = 0.0
+            mon.mutes.resume()
+            mutes_mod.save(mon.mutes)
+            self._was_paused = False
             log.info("Alerts resumed")
 
         def quit(self, _):
