@@ -191,7 +191,8 @@ One file in WAL mode. The daemon writes; the dashboard reads, and writes only it
 | **Settings** | Every rule and setting, checked before saving (D-028) |
 | **Stat Collector** | Status, Start / Stop, start at login, spike-log's own use |
 
-Enter on an app opens its own history screen. Tabs refresh only while visible (D-029), and tables keep
+Enter on an app opens its own history screen. **?** lists the keys that work where you are, read from the
+bindings (D-063). Tabs refresh only while visible (D-029), and tables keep
 the reader's place (D-030). Names from other programs and disks show exactly as written (D-055).
 
 ### 6.1 Quitting apps

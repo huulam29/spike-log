@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- Press **?** in the dashboard to list the keys that work on the tab you are on, or on an app's history
+  screen; **?** or **Esc** closes the list. The footer shows the hint.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

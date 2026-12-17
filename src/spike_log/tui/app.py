@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.widgets import Footer, Header, TabbedContent, TabPane
+from textual.widgets import Footer, Header, Input, TabbedContent, TabPane
+from textual.widgets._select import SelectOverlay
 
 from .. import __version__
 from ..store import Store
 from .alerts_view import AlertsView
 from .collector_tab import CollectorView
 from .history import HistoryView
+from .keys_help import FILTER_TABS, HISTORY_SCREEN, KeysScreen
 from .live import LiveView
 from .settings import SettingsView
 
@@ -25,6 +27,7 @@ class SpikeLogApp(App):
         Binding("4", "tab('settings')", "Settings"),
         Binding("5", "tab('collector')", "Stat Collector"),
         Binding("slash", "filter", "Filter apps"),
+        Binding("question_mark", "show_keys", "Keys"),
     ]
 
     def __init__(self, store: Store | None = None) -> None:
@@ -75,11 +78,28 @@ class SpikeLogApp(App):
         if view is not None:
             view.focus_filter()
 
-    def check_action(self, action: str, parameters: tuple) -> bool | None:
-        if action != "filter":
-            return True
+    def keys_context(self) -> str | None:
+        from .app_history import AppHistoryScreen
+
+        if isinstance(self.screen, AppHistoryScreen):
+            return HISTORY_SCREEN
         tabs = self.screen.query(TabbedContent)
-        return bool(tabs) and tabs.first().active in ("live", "history")
+        return tabs.first().active if tabs else None
+
+    def typing(self) -> bool:
+        return isinstance(self.screen.focused, (Input, SelectOverlay))
+
+    def action_show_keys(self) -> None:
+        context = self.keys_context()
+        if context is not None:
+            self.push_screen(KeysScreen(context))
+
+    def check_action(self, action: str, parameters: tuple) -> bool | None:
+        if action == "filter":
+            return self.keys_context() in FILTER_TABS
+        if action == "show_keys":
+            return self.keys_context() is not None and not self.typing()
+        return True
 
     def action_tab(self, tab: str) -> None:
         while len(self.screen_stack) > 1:
