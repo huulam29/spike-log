@@ -12,7 +12,7 @@ from .. import paths
 from ..alerts import RULE_LABELS
 from ..config import RULE_NAMES
 
-UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free (below)", "app_cpu": "% of one core",
+UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free", "app_cpu": "% of one core",
          "app_memory_gb": "GB"}
 CARD_CHOICES = (0, 15, 30, 60, 300)
 
@@ -35,7 +35,7 @@ class SettingsView(VerticalScroll):
     DEFAULT_CSS = """
     SettingsView { padding: 0 2; }
     .section { margin-top: 1; text-style: bold; color: $accent; }
-    .rules { grid-size: 6; grid-columns: 16 10 14 14 14 1fr; grid-rows: 3; height: auto; }
+    .rules { grid-size: 6; grid-columns: 12 10 11 10 14 1fr; grid-rows: 3; height: auto; }
     .rules Label { padding: 1 0 0 0; }
     .rules .head { text-style: bold; color: $text-muted; }
     .opts { grid-size: 2; grid-columns: 44 20; grid-rows: 3; height: auto; }
@@ -91,8 +91,9 @@ class SettingsView(VerticalScroll):
             yield Label("On-screen alerts stay")
             yield Select(card_options(cfg.alerts.card_seconds), value=cfg.alerts.card_seconds,
                          allow_blank=False, id="card_seconds")
-            yield Label("Also alert on critical memory pressure")
-            yield Switch(value=cfg.alerts.memory_pressure_critical, id="pressure")
+            yield Label("Also alert on critical memory pressure (needs Memory on)")
+            yield Switch(value=cfg.alerts.memory_pressure_critical, id="pressure",
+                         disabled=not cfg.alerts.memory.enabled)
             yield Label("Also measure system processes")
             yield Switch(value=cfg.sampling.system_processes, id="system_processes")
             yield Label("Live sample interval (s)")
@@ -124,6 +125,10 @@ class SettingsView(VerticalScroll):
         box = self.query_one("#ignored-list", Vertical)
         box.remove_children()
         box.mount(*self._ignored_rows())
+
+    def on_switch_changed(self, event: Switch.Changed) -> None:
+        if event.switch.id == "memory-enabled":
+            self.query_one("#pressure", Switch).disabled = not event.value
 
     def _num(self, wid: str, label: str):
         raw = self.query_one(f"#{wid}", Input).value.strip()
@@ -194,6 +199,7 @@ class SettingsView(VerticalScroll):
             self.query_one(f"#{name}-cooldown", Input).value = str(r.cooldown)
         self.query_one("#notifications", Switch).value = cfg.alerts.notifications
         self.query_one("#pressure", Switch).value = cfg.alerts.memory_pressure_critical
+        self.query_one("#pressure", Switch).disabled = not cfg.alerts.memory.enabled
         self.query_one("#keep_on_screen", Switch).value = cfg.alerts.keep_on_screen
         card = self.query_one("#card_seconds", Select)
         card.set_options(card_options(cfg.alerts.card_seconds))

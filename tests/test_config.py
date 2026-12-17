@@ -146,3 +146,10 @@ def test_watcher_picks_up_a_hand_edit_of_the_ignore_list(tmp_path):
     p.write_text("[alerts]\nignore_apps = []\n")
     os.utime(p, (1, 1))
     assert w.poll() and w.config.alerts.ignore_apps == []
+
+def test_enabled_as_a_string_is_ignored_and_the_default_kept(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text('[alerts.cpu]\nenabled = "no"\n[alerts.memory]\nenabled = false\n')
+    cfg = config.load(p)
+    assert cfg.alerts.cpu.enabled is True
+    assert cfg.alerts.memory.enabled is False

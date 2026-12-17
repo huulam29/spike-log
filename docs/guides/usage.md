@@ -108,6 +108,13 @@ Cooldown, unless listed: 10 min.
   200 names of up to 200 characters; blanks and repeats are dropped, and a list that isn't one is ignored
   with a log line. Changes apply on the next sample. Reset to defaults empties it.
 
+Each rule has an **Enabled** switch in the Settings tab (`enabled` in `config.toml`; every rule is on by
+default, and Reset to defaults turns all back on). **Off** is not Pause: a rule that is off raises no
+alerts and opens no spikes, so the History tab records nothing for it. Pause alerts and Show alerts off
+only silence the notifications; spikes are still recorded. A spike still open when its rule is turned off
+closes about 10 s later. "Also alert on critical memory pressure" belongs to the Memory rule and is greyed
+out while Memory is off.
+
 | Alert cards | Default |
 |---|---|
 | Card stays on screen | Until dismissed; or 15 s, 30 s, 1 min, 5 min (`alerts.card_seconds`, 0 = until dismissed); the time waits while the pointer is over the card and starts again when it leaves |
