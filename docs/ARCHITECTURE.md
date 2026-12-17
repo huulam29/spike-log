@@ -72,6 +72,7 @@ src/spike_log/
   apps.py             process → app name
   mempressure.py      memory pressure
   alerts.py           alert rules and spikes (pure logic)
+  forecast.py         disk-full forecast and its wording
   cards.py            alert cards
   notify.py           notifications
   store.py            SQLite history
@@ -144,6 +145,9 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - The rules are pure logic, tested without I/O (D-013).
 - Pausing alerts from the menu silences them only; spikes are still recorded.
 - A burst of alerts is shown as one "More alerts" (D-047).
+- The disk forecast rule alerts when a volume would be full in a few hours at the rate of the last hour; the
+  Stat Collector works it out from the history table every 5 minutes, and Disk free stays a separate rule
+  (D-061).
 
 ### 4.6 Spikes
 

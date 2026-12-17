@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import mempressure
+from . import forecast, mempressure
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
 
@@ -11,6 +11,7 @@ GB = 1024**3
 CLEAR_AFTER_SECONDS = 10.0
 GAP_INTERVALS = 3
 MIN_GAP_SECONDS = 60.0
+TREND_RULES = {"disk_forecast"}  # D-061
 
 
 @dataclass
@@ -92,6 +93,13 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                                 f"{d.label}: {d.percent_free:.0f}% free ({d.free / GB:.1f} GB, "
                                 f"limit {a.disk_free.threshold:g}%)",
                                 []))
+    if a.disk_forecast.enabled:
+        shown = {d.label for d in snap.disks}
+        limit = a.disk_forecast.threshold
+        for label, found in snap.forecasts.items():
+            if label in shown:
+                checks.append(Check("disk_forecast", label, found.hours, limit, found.hours < limit,
+                                    a.disk_forecast, "Disk filling up", forecast.message(label, found), []))
     if a.app_cpu.enabled:
         for app in snap.apps:
             if app.cpu > a.app_cpu.threshold and app.name not in OTHER_APPS:
@@ -116,6 +124,7 @@ RULE_LABELS = {
     "cpu": "CPU",
     "memory": "Memory",
     "disk_free": "Disk free",
+    "disk_forecast": "Disk forecast",
     "app_cpu": "App CPU",
     "app_memory_gb": "App memory",
 }
@@ -148,13 +157,13 @@ class Engine:
             st.first_clear = None
             if st.first_breach is None:
                 st.first_breach = now
-            if now - st.first_breach < c.cfg.duration:
+            if c.rule not in TREND_RULES and now - st.first_breach < c.cfg.duration:  # D-061
                 continue
             if not st.spike_open:
                 st.spike_open, st.peak = True, c.value
                 res.spikes.append(SpikeEvent("open", c.rule, c.scope, st.first_breach, c.value, c.top_apps, True))
             else:
-                peak = c.value > st.peak
+                peak = c.value > st.peak and c.rule not in TREND_RULES
                 if peak:
                     st.peak = c.value
                 res.spikes.append(SpikeEvent("update", c.rule, c.scope, now, c.value,

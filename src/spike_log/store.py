@@ -234,6 +234,11 @@ class Store:
             "SELECT ts,label,pct_used,free_bytes FROM disk_samples WHERE ts>=? ORDER BY ts", (since,)
         ).fetchall()
 
+    def disk_free_series(self, since: float) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT ts,label,free_bytes FROM disk_samples WHERE ts>=? ORDER BY ts", (since,)
+        ).fetchall()
+
     def apps_at(self, ts: float) -> list[sqlite3.Row]:
         """Top apps recorded at the history tick closest to `ts`."""
         row = self.db.execute(

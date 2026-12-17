@@ -13,6 +13,7 @@ from textual_plotext import PlotextPlot
 
 from ..alerts import RULE_LABELS
 from ..config import load as load_config
+from ..forecast import friendly_duration
 from ..store import Store
 from .common import fmt_bytes, fmt_duration, fmt_ts, plain, refill
 
@@ -153,6 +154,8 @@ class AppHistoryScreen(Screen):
             share = f"{mine['cpu']:.0f}% CPU, {fmt_bytes(mine['rss'])}" if mine else ""
             if sp.rule == "disk_free":
                 peak = f"{sp.peak:.0f}% free"
+            elif sp.rule == "disk_forecast":
+                peak = friendly_duration(sp.peak)
             elif sp.rule == "app_memory_gb":
                 peak = f"{sp.peak:.1f} GB"
             else:

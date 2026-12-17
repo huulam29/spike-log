@@ -9,6 +9,13 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Disk-full forecast**: an alert such as "At this rate, Macintosh HD is full in about 3 h (12.4 GB free,
+  falling 4 GB/h)", from how fast free space fell over the last hour. It stays quiet for short writes,
+  macOS freeing space and one big drop that stopped. Set it in Settings (Disk forecast); it can fire
+  together with Disk free.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

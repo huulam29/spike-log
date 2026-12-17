@@ -533,3 +533,39 @@ keys that typing into the box never triggers. Each tab keeps its own filter, not
 - The charts and spike-log's own usage are never filtered: they describe the whole Mac.
 - Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
   the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
+
+### D-061: A disk-full forecast from the last hour of history
+Free-space history already sits in `disk_samples`, so the forecast reads it instead of keeping a second
+series. The Stat Collector works it out at most every 5 minutes from the rows of the last window
+(`alerts.disk_forecast.duration`, 1 h by default, at least 30 min), caches the result on the snapshot and
+lets a normal rule, `disk_forecast`, compare it with the threshold (hours; default 6). One query over the
+`ts` index reads about 480 rows for four volumes, so the tick itself does no database work (P1). A
+database error is handled like any other (D-048): the forecast is skipped until the next try.
+
+The method is a least-squares line of free bytes against epoch seconds, so daylight saving changes do
+not skew it; hours to full is the latest free figure divided by the line's downhill rate. Free space is
+Finder's "important usage" figure, which counts purgeable space (D-006), so it can jump up when macOS
+purges and a file written and deleted draws a sawtooth. A forecast is made only when all of these hold,
+and otherwise there is none:
+- At least 6 points, spanning at least half the window, with no gap longer than 3 history intervals
+  inside (D-011): a sleep or an ejected disk restarts the series at the gap.
+- Free space fell by at least 1 GB over the window, and the latest figure is above 0 (a full disk is the
+  percent rule's, not a forecast of 0 hours).
+- Both halves of the window fall, each at least a quarter as steeply as the whole: one big drop followed
+  by a flat stretch does not count.
+- Six 10-minute averages rise by no more than a tenth of what they fall: a purge jump or a sawtooth is
+  rejected until it leaves the window.
+
+The rule's `duration` is the length of the trend, so the engine does not also wait for a breach to last
+that long; the cooldown (1 h) applies as for other rules. Its scope is the volume's label, only volumes in
+the latest snapshot are checked (an ejected disk is skipped), and volumes that share one APFS container
+are listed once (D-006), so one alert. A spike keeps the forecast it opened with, since a lower number is
+not a higher peak.
+
+Time is shown by one function for the alert, the History spike value and the Alerts tab: minutes below
+an hour in steps of 5, then whole hours up to 48 h, then days, and "more than 30 days" beyond a month;
+never "about 0 h". The text names the volume and shows the free space and the rate, and suggests nothing
+to delete or quit (P2).
+
+The percent rule (`disk_free`) is separate and not merged: a nearly full disk can fire both, each with its
+own cooldown, because one says how full the disk is and the other how fast it is filling.

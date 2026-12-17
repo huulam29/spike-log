@@ -11,7 +11,8 @@ from .. import paths
 from ..alerts import RULE_LABELS
 from ..config import RULE_NAMES
 
-UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free (below)", "app_cpu": "% of one core",
+UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free (below)",
+         "disk_forecast": "h to full (below); For = trend length", "app_cpu": "% of one core",
          "app_memory_gb": "GB"}
 CARD_CHOICES = (0, 15, 30, 60, 300)
 

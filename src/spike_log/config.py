@@ -44,6 +44,7 @@ class Alerts:
     memory: Rule = field(default_factory=lambda: Rule(threshold=90, duration=30))
     memory_pressure_critical: bool = True
     disk_free: Rule = field(default_factory=lambda: Rule(threshold=10, duration=0, cooldown=3600))
+    disk_forecast: Rule = field(default_factory=lambda: Rule(threshold=6, duration=3600, cooldown=3600))
     app_cpu: Rule = field(default_factory=lambda: Rule(threshold=80, duration=120))
     app_memory_gb: Rule = field(default_factory=lambda: Rule(threshold=4, duration=30))
 
@@ -57,7 +58,7 @@ class Config:
         return asdict(self)
 
 
-RULE_NAMES = ("cpu", "memory", "disk_free", "app_cpu", "app_memory_gb")
+RULE_NAMES = ("cpu", "memory", "disk_free", "disk_forecast", "app_cpu", "app_memory_gb")
 
 
 LIMITS: dict[str, tuple[float, float, type]] = {
@@ -70,6 +71,8 @@ LIMITS: dict[str, tuple[float, float, type]] = {
     "alerts.cpu.threshold": (0, 100, float),
     "alerts.memory.threshold": (0, 100, float),
     "alerts.disk_free.threshold": (0, 100, float),
+    "alerts.disk_forecast.threshold": (0, 720, float),
+    "alerts.disk_forecast.duration": (1800, 86400, int),
     "alerts.app_cpu.threshold": (0, 100_000, float),
     "alerts.app_memory_gb.threshold": (0, 100_000, float),
     "alerts.card_seconds": (0, 86400, int),

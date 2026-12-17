@@ -87,10 +87,16 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 | CPU total | > 85% for 30 s |
 | Memory used | > 90% for 30 s, or memory pressure critical |
 | Disk free, per volume | < 10%, at once, 1 h cooldown |
+| Disk full forecast, per volume | full in under 6 h at the rate of the last hour, 1 h cooldown |
 | One app's CPU | > 80% for 2 min |
 | One app's memory | > 4 GB for 30 s |
 
 Cooldown, unless listed: 10 min.
+
+The disk forecast fits a line to the volume's free space over the last hour (`For (s)`, at least 30 min;
+threshold 0 to 720 hours) and checks it every 5 minutes. It stays quiet when free space fell less than
+1 GB, rose or jumped back (macOS freeing purgeable space), fell once and stopped, or the Mac slept inside
+the window. It can fire together with Disk free; each has its own cooldown. Details: D-061.
 
 | Alert cards | Default |
 |---|---|
