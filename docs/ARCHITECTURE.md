@@ -74,6 +74,7 @@ src/spike_log/
   thermal.py          macOS thermal state
   alerts.py           alert rules and spikes (pure logic)
   leak.py             finds apps whose memory keeps growing (pure logic)
+  forecast.py         disk-full forecast and its wording
   cards.py            alert cards
   notify.py           notifications
   store.py            SQLite history
@@ -150,6 +151,9 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - The thermal rule alerts while macOS is throttling, naming the state and the top apps (D-059).
 - An app whose memory keeps growing for hours is found from the history database every 10 minutes, not
   every sample, and goes through the same path (D-060).
+- The disk forecast rule alerts when a volume would be full in a few hours at the rate of the last hour; the
+  Stat Collector works it out from the history table every 5 minutes, and Disk free stays a separate rule
+  (D-061).
 
 ### 4.6 Spikes
 

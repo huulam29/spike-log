@@ -24,6 +24,10 @@ Versions and releases: docs/guides/releasing.md.
   over 3 h), such as "Safari: memory grew from 1.2 GB to 2.8 GB over 3 h". A jump that stays flat, a
   rise and fall, or a restarted app does not alert. It has its own row in Settings and its spikes open
   the app's history. Apps below the history recording limits are not seen.
+- **Disk-full forecast**: an alert such as "At this rate, Macintosh HD is full in about 3 h (12.4 GB free,
+  falling 4 GB/h)", from how fast free space fell over the last hour. It stays quiet for short writes,
+  macOS freeing space and one big drop that stopped. Set it in Settings (Disk forecast); it can fire
+  together with Disk free.
 
 ### Changed
 

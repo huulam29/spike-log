@@ -10,6 +10,7 @@ import psutil
 
 from . import mempressure, procinfo, thermal
 from .apps import app_name
+from .forecast import Forecast
 from .leak import Leak
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ class Snapshot:
     by_owner: list[AppUsage] = field(default_factory=list)
     thermal: int = 0
     leaks: dict[str, Leak] = field(default_factory=dict)
+    forecasts: dict[str, Forecast] = field(default_factory=dict)
 
     def top_cpu(self, n: int) -> list[AppUsage]:
         return sorted(self.apps, key=lambda a: a.cpu, reverse=True)[:n]

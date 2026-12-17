@@ -12,6 +12,7 @@ from textual_plotext import PlotextPlot
 
 from .. import thermal
 from ..alerts import RULE_LABELS
+from ..forecast import friendly_duration
 from ..store import Spike, Store
 from .common import AppFilter, fmt_bytes, fmt_duration, fmt_ts, lines, refill
 
@@ -309,6 +310,8 @@ class HistoryView(Vertical):
             return f"{v:.0f}% free"
         if rule == "thermal":
             return thermal.label(int(v))
+        if rule == "disk_forecast":
+            return friendly_duration(v)
         return f"{v:.1f} GB"
 
     def _load_ranking(self, since: float, kind: str, table_id: str) -> None:

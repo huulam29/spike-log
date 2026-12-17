@@ -12,6 +12,7 @@ spike-log answers the question afterwards: *what was my Mac doing just then?*
 
 - CPU and memory in the menu bar, top apps in its menu
 - Alerts that stay on screen until dismissed, naming the app behind them
+- Disk-full forecast: "at this rate, Macintosh HD is full in about 3 h"
 - 7 days of per-app CPU and memory history, every spike with its start, peak and end
 - Per-app history summed up per hour or per day
 - Terminal dashboard: live view, history, alerts, settings; filter apps by name

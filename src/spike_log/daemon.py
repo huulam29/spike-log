@@ -19,6 +19,7 @@ import psutil
 
 from . import __version__, control, notify, paths, procinfo
 from . import config as config_mod
+from . import forecast as forecast_mod
 from . import guard as guard_mod
 from . import leak as leak_mod
 from . import mutes as mutes_mod
@@ -111,6 +112,8 @@ class Monitor:
         self.window = _Window()
         self.last_history = time.time()
         self.last_prune = 0.0
+        self.forecasts: dict[str, forecast_mod.Forecast] = {}
+        self.forecast_at = float("-inf")
         self.last_tick: float | None = None
         self.spike_ids: dict[tuple[str, str], int] = {}
         self._unsaved: dict[tuple[str, str], SpikeEvent] = {}
@@ -213,10 +216,12 @@ class Monitor:
             self.window = _Window()
             self.last_history = now
             self._next_leak = 0.0
+            self.forecasts, self.forecast_at = {}, float("-inf")
         self.last_tick = now
         self.latest = snap
         self.window.add(snap)
         snap.leaks = self._check_leaks(now)
+        snap.forecasts = self._forecasts(snap)
         self._handle(self.engine.evaluate(snap, self.cfg), snap)
         if now - self.last_history >= self.cfg.sampling.history_interval:
             agg = self.window.result()
@@ -247,6 +252,20 @@ class Monitor:
             self.leaks = {} if rows is None else leak_mod.find_leaks(
                 rows, now, rule.duration, int(rule.threshold * leak_mod.MB), LEAK_SKIP)
         return self.leaks
+
+    def _forecasts(self, snap: Snapshot) -> dict[str, forecast_mod.Forecast]:
+        """The disk-full verdicts, worked out again at most every REFRESH_SECONDS from the last window (D-061)."""
+        rule = self.cfg.alerts.disk_forecast
+        if not rule.enabled:
+            self.forecasts = {}
+            return self.forecasts
+        if snap.ts - self.forecast_at >= forecast_mod.REFRESH_SECONDS:  # D-061
+            self.forecast_at = snap.ts
+            rows = self._db("read disk history", "disk_free_series", snap.ts - rule.duration)
+            max_gap = max(MIN_GAP_SECONDS, GAP_INTERVALS * self.cfg.sampling.history_interval)
+            self.forecasts = forecast_mod.forecasts_for(
+                rows or [], [d.label for d in snap.disks], rule.duration, max_gap)
+        return self.forecasts
 
     def maybe_cleanup(self, now: float | None = None) -> None:
         """Daily database maintenance (also run at start-up when a day or more has passed)."""
