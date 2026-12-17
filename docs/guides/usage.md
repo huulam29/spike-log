@@ -89,8 +89,11 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 | Disk free, per volume | < 10%, at once, 1 h cooldown |
 | One app's CPU | > 80% for 2 min |
 | One app's memory | > 4 GB for 30 s |
+| Thermal | macOS state at or above 2 (serious) for 30 s, 15 min cooldown |
 
 Cooldown, unless listed: 10 min.
+
+The thermal rule's threshold is the lowest state that alerts: 1 fair, 2 serious, 3 critical (`alerts.thermal.threshold`, 1 to 3). It is on after an upgrade; turn it off in Settings.
 
 | Alert cards | Default |
 |---|---|

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import mempressure
+from . import mempressure, thermal
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
 
@@ -109,6 +109,12 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                                     f"{app.name} is using a lot of memory",
                                     f"{app.name}: {gb:.1f} GB (limit {a.app_memory_gb.threshold:g} GB)",
                                     _apps([app], "mem")))
+    if a.thermal.enabled:
+        level = thermal.label(snap.thermal)
+        checks.append(Check("thermal", "system", snap.thermal, a.thermal.threshold,
+                            snap.thermal >= a.thermal.threshold, a.thermal, "Mac is throttling",
+                            f"macOS is slowing the Mac down (thermal state: {level}). {lead_cpu}".rstrip(),
+                            top_cpu))
     return checks
 
 
@@ -118,6 +124,7 @@ RULE_LABELS = {
     "disk_free": "Disk free",
     "app_cpu": "App CPU",
     "app_memory_gb": "App memory",
+    "thermal": "Thermal",
 }
 
 

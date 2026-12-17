@@ -71,6 +71,7 @@ src/spike_log/
   collector.py        Snapshot of CPU, memory, disks and per-app usage
   apps.py             process → app name
   mempressure.py      memory pressure
+  thermal.py          macOS thermal state
   alerts.py           alert rules and spikes (pure logic)
   cards.py            alert cards
   notify.py           notifications
@@ -144,6 +145,7 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - The rules are pure logic, tested without I/O (D-013).
 - Pausing alerts from the menu silences them only; spikes are still recorded.
 - A burst of alerts is shown as one "More alerts" (D-047).
+- The thermal rule alerts while macOS is throttling, naming the state and the top apps (D-059).
 
 ### 4.6 Spikes
 

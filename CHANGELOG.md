@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Thermal alerts.** spike-log now alerts when macOS slows the Mac down to stay cool (thermal state
+  serious or critical), naming the state and the apps using the most CPU. It is **on by default for
+  everyone after the upgrade**; change the level or turn it off in Settings (Thermal row).
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

@@ -23,6 +23,14 @@ def no_real_notifications(monkeypatch):
     monkeypatch.setattr(notify, "send", lambda *a, **k: None)
 
 
+@pytest.fixture(autouse=True)
+def no_real_thermal(monkeypatch):
+    """P6: no test reads the real Mac's thermal state."""
+    from spike_log import thermal
+
+    monkeypatch.setattr(thermal, "state", lambda: 0)
+
+
 @pytest.fixture
 def sleeper(monkeypatch):
     """Start /bin/sleep children grouped under a unique app name (D-040)."""

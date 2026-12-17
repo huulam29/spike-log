@@ -11,6 +11,7 @@ from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Select, Static
 from textual_plotext import PlotextPlot
 
+from .. import thermal
 from ..alerts import RULE_LABELS
 from ..config import load as load_config
 from ..store import Store
@@ -153,6 +154,8 @@ class AppHistoryScreen(Screen):
             share = f"{mine['cpu']:.0f}% CPU, {fmt_bytes(mine['rss'])}" if mine else ""
             if sp.rule == "disk_free":
                 peak = f"{sp.peak:.0f}% free"
+            elif sp.rule == "thermal":
+                peak = thermal.label(int(sp.peak))
             elif sp.rule == "app_memory_gb":
                 peak = f"{sp.peak:.1f} GB"
             else:
