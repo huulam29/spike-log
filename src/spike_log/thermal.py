@@ -9,7 +9,6 @@ NOMINAL, FAIR, SERIOUS, CRITICAL = 0, 1, 2, 3
 LABELS = {NOMINAL: "nominal", FAIR: "fair", SERIOUS: "serious", CRITICAL: "critical"}
 
 
-
 class _Reader:
     def __init__(self) -> None:
         self.info = None
