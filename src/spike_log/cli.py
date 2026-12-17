@@ -8,6 +8,7 @@ import time
 
 from . import config as config_mod
 from . import control, guard, paths
+from . import mutes as mutes_mod
 
 DAMAGED_HINT = "the Stat Collector sets it aside and starts a new one while it runs"
 
@@ -30,6 +31,10 @@ def status() -> int:
     else:
         print("Stat Collector: stopped (start it with `spike-log start` or from the dashboard's Stat Collector tab)")
     print(f"Start at login: {'on' if st.login_enabled else 'off'}")
+    now = time.time()
+    until = mutes_mod.load(now).paused_until(now)
+    if until is not None:
+        print(f"Alerts: paused until {mutes_mod.describe_until(until, now)}")
     trip = guard.last_trip_line()
     if trip:
         print(trip)

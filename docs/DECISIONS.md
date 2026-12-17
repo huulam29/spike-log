@@ -533,3 +533,23 @@ keys that typing into the box never triggers. Each tab keeps its own filter, not
 - The charts and spike-log's own usage are never filtered: they describe the whole Mac.
 - Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
   the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
+
+### D-058: One mute model for pause, snooze and ignored apps
+Pausing alerts, snoozing one rule for one app and ignoring an app all answer one question, "is this
+alert muted now?", so `mutes.py` holds all three: a global pause, an end time per (rule, scope) and an
+end time per app. The alert engine asks `is_muted(rule, scope, now)` in the one place an alert is
+created. The class does no I/O (D-013) and takes a lock, because menu callbacks run on the main thread
+and the engine on the monitor thread (D-015).
+- A muted alert is not shown and not stored, but its spike is still opened, updated and closed
+  (ARCHITECTURE.md §4.5).
+- While a rule is muted its cooldown is cleared, so a rule still over its threshold alerts on the
+  first sample after the mute ends, even if it alerted just before the mute began.
+- Ends are wall-clock times, so a Mac that sleeps through a pause finds it over on wake, and changing the
+  time zone does not move an end that is already set.
+- Mutes are saved to `mutes.json` (atomic write) whenever they change and read at start, so a restart by
+  the guard (D-047) or an upgrade does not un-pause. Ended entries are dropped on load; a missing file is
+  empty and a corrupt one is ignored with one warning.
+- "Until tomorrow" ends at the next local midnight, taken from the local calendar date and not as
+  "24 hours from now", so it is right on days with 23 or 25 hours. Pausing at 23:59 ends a minute later.
+- Resume ends the pause only; snoozes and ignored apps stay.
+- Each muted alert logs at DEBUG; pausing and resuming log at INFO.

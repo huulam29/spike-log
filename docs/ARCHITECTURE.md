@@ -142,7 +142,8 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - A rule fires when a value stays past its threshold for its duration, then waits a cooldown (D-012).
 - The alert is shown first and stored second (D-014).
 - The rules are pure logic, tested without I/O (D-013).
-- Pausing alerts from the menu silences them only; spikes are still recorded.
+- Muted alerts (paused from the menu, or snoozed) are not shown or stored, but spikes are still recorded;
+  the mutes are pure logic in `mutes.py` and saved to `mutes.json` (D-058).
 - A burst of alerts is shown as one "More alerts" (D-047).
 
 ### 4.6 Spikes

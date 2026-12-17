@@ -83,10 +83,38 @@ def test_spike_update_reports_new_peak_only():
 
 def test_pause_suppresses_alerts_but_records_spikes():
     e, c = Engine(), cfg()
-    e.paused_until = float("inf")
+    e.mutes.pause(float("inf"))
     e.evaluate(snap(0, cpu=95), c)
     res = e.evaluate(snap(30, cpu=95), c)
     assert not res.alerts and res.spikes
+
+
+def test_still_breaching_rule_alerts_on_the_next_sample_after_a_pause_ends():
+    e, c = Engine(), cfg()
+    e.mutes.pause(100)
+    for t in range(30, 100, 5):
+        assert not e.evaluate(snap(t, cpu=95), c).alerts
+    assert [a.rule for a in e.evaluate(snap(100, cpu=95), c).alerts] == ["cpu"]
+
+
+def test_pause_clears_a_cooldown_that_was_running():
+    e, c = Engine(), cfg()
+    c.alerts.cpu.cooldown = 3600
+    e.evaluate(snap(0, cpu=95), c)
+    assert e.evaluate(snap(30, cpu=95), c).alerts
+    e.mutes.pause(60)
+    assert not e.evaluate(snap(35, cpu=95), c).alerts
+    assert e.evaluate(snap(60, cpu=95), c).alerts
+
+
+def test_snooze_mutes_only_that_rule_and_scope():
+    e, c = Engine(), cfg()
+    c.alerts.app_cpu.duration = 0
+    e.mutes.snooze("app_cpu", "yes", 1000)
+    apps = [AppUsage("yes", 99.0, 1024, 1), AppUsage("no", 99.0, 1024, 1)]
+    res = e.evaluate(snap(0, apps=apps), c)
+    assert [(a.rule, a.scope) for a in res.alerts] == [("app_cpu", "no")]
+    assert {s.scope for s in res.spikes} == {"yes", "no"}
 
 
 def test_memory_pressure_critical():

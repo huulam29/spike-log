@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Pause alerts** has For 15 minutes and Until tomorrow, next to For 1 hour, Until resumed and Resume. The
+  menu shows when the pause ends, `spike-log status` shows it too, and a pause now lasts through a restart.
+  Spikes are still recorded while paused, and a rule still over its limit alerts as soon as the pause ends.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed
