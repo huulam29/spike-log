@@ -17,6 +17,9 @@ Versions and releases: docs/guides/releasing.md.
 - **Mute an app from its alert card**: a per-app card has a pull-down to stop alerts for that app for 1 hour,
   or for good (`alerts.ignore_apps`, listed with Remove in the Settings tab). History still records the app, and
   CPU, memory and disk alerts still fire.
+- **Thermal alerts.** spike-log now alerts when macOS slows the Mac down to stay cool (thermal state
+  serious by default, adjustable), naming the state and the apps using the most CPU. It is **on by default for
+  everyone after the upgrade**; change the level or turn it off in Settings (Thermal row).
 
 ### Changed
 

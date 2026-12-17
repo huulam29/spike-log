@@ -570,3 +570,20 @@ are still recorded for the app (History keeps the truth), and nothing about the 
   blank, repeated, non-text and over-200-character entries are dropped. The Settings tab shows each name
   as plain text with a Remove button, and on Save removes only the names removed there, so entries added
   meanwhile by a card or by hand are kept. Reset to defaults empties the list.
+
+### D-059: The thermal rule alerts on macOS's thermal state
+macOS slows the CPU down when the Mac runs hot, and nothing else spike-log watches shows it: the CPU
+rule sees a busy Mac, not a throttled one. `NSProcessInfo.thermalState()` reports 0 nominal, 1 fair,
+2 serious, 3 critical, and "throttling" means serious or more.
+- The state is read once per sample on the monitor thread, inside the tick's autorelease pool (D-047),
+  and kept on `Snapshot.thermal` with default 0 so older snapshots and fakes stay valid. The
+  `NSProcessInfo` object is kept, so a read is one call.
+- The rule's threshold is the lowest state that alerts: default 2, limited to 1 to 3 as a whole number
+  (D-028). It uses the usual duration (30 s) and cooldown (15 min); the dip rule (D-010) and the sleep
+  gap (D-011) apply, so a state flapping between fair and serious is one spike.
+- A spike's peak is the state number, shown by name (`serious`) in History; the alert names the state and
+  the top CPU apps, because the reason the Mac is hot is the point.
+- When PyObjC or the call fails, the state is 0 (nominal) and one warning is logged; later ticks skip the
+  call. It never raises in a tick (D-007).
+- On by default after an upgrade: it needs no setup and costs one call a sample. Defaults are to be
+  confirmed in review.

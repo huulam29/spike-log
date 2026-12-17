@@ -13,7 +13,7 @@ from ..alerts import RULE_LABELS
 from ..config import RULE_NAMES
 
 UNITS = {"cpu": "% total", "memory": "% used", "disk_free": "% free", "app_cpu": "% of one core",
-         "app_memory_gb": "GB"}
+         "app_memory_gb": "GB", "thermal": "level, 2=serious"}
 CARD_CHOICES = (0, 15, 30, 60, 300)
 
 
