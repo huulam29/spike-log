@@ -432,3 +432,28 @@ def test_menu_bar_app_has_no_dock_icon():
     app.setActivationPolicy_(appkit.NSApplicationActivationPolicyRegular)
     menu_bar_only()
     assert app.activationPolicy() == appkit.NSApplicationActivationPolicyAccessory
+
+
+def test_silence_app_for_an_hour_mutes_in_the_engine_only(tmp_path):
+    from spike_log import config, paths
+
+    m = Monitor()
+    m.silence_app("Chrome", 3600)
+    assert m.engine.app_muted("Chrome", time.time())
+    assert not paths.config_file().exists() or config.load().alerts.ignore_apps == []
+    m.close()
+
+
+def test_silence_app_always_writes_the_config_and_the_next_sample_uses_it():
+    import os
+
+    from spike_log import config, paths
+
+    m = Monitor()
+    m.silence_app("Google Chrome", None)
+    os.utime(paths.config_file(), (1, 1))
+    assert config.load().alerts.ignore_apps == ["Google Chrome"]
+    assert m.watcher.poll()
+    assert m.cfg.alerts.ignore_apps == ["Google Chrome"]
+    assert not m.engine.app_muted("Google Chrome", time.time()), "the permanent list is not a timed mute"
+    m.close()

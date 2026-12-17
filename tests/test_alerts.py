@@ -123,3 +123,83 @@ def test_notifications_off():
     c.alerts.cpu.duration = 0
     res = e.evaluate(snap(0, cpu=99), c)
     assert not res.alerts and res.spikes
+
+
+def _hot_chrome(t, cpu=95.0):
+    return snap(t, cpu=cpu, apps=[AppUsage("Chrome", 99.0, 6 * GB, 20), AppUsage("Safari", 90.0, GB, 3)])
+
+
+def _app_cfg():
+    c = Config()
+    c.alerts.app_cpu.duration = 0
+    c.alerts.app_memory_gb.duration = 0
+    c.alerts.cpu.duration = 0
+    c.alerts.memory.duration = 0
+    return c
+
+
+def test_ignored_app_keeps_spikes_but_never_alerts():
+    e, c = Engine(), _app_cfg()
+    c.alerts.ignore_apps = ["Chrome"]
+    res = e.evaluate(_hot_chrome(0), c)
+    alerts = {(a.rule, a.scope) for a in res.alerts}
+    assert alerts == {("cpu", "system"), ("app_cpu", "Safari")}
+    spikes = {(s.rule, s.scope) for s in res.spikes if s.action == "open"}
+    assert {("app_cpu", "Chrome"), ("app_memory_gb", "Chrome")} <= spikes
+
+
+def test_system_alert_still_fires_when_its_top_app_is_ignored():
+    e, c = Engine(), _app_cfg()
+    c.alerts.ignore_apps = ["Chrome"]
+    res = e.evaluate(snap(0, cpu=95, mem=95, disk_free_pct=2, apps=[AppUsage("Chrome", 99.0, 6 * GB, 20)]), c)
+    assert {a.rule for a in res.alerts} == {"cpu", "memory", "disk_free"}
+    assert "Chrome" in next(a for a in res.alerts if a.rule == "cpu").message
+
+
+def test_ignore_matches_the_exact_name():
+    e, c = Engine(), _app_cfg()
+    c.alerts.ignore_apps = ["chrome", "Google Chrome Helper"]
+    res = e.evaluate(snap(0, apps=[AppUsage("Chrome", 99.0, GB, 20)]), c)
+    assert [a.scope for a in res.alerts] == ["Chrome"]
+
+
+def test_removing_an_ignore_alerts_on_the_next_sample():
+    e, c = Engine(), _app_cfg()
+    c.alerts.ignore_apps = ["Chrome"]
+    assert not e.evaluate(snap(0, apps=[AppUsage("Chrome", 99.0, GB, 20)]), c).alerts
+    c.alerts.ignore_apps = []
+    assert [a.scope for a in e.evaluate(snap(5, apps=[AppUsage("Chrome", 99.0, GB, 20)]), c).alerts] == ["Chrome"]
+
+
+def test_hour_mute_silences_one_app_for_every_per_app_rule_then_ends():
+    e, c = Engine(), _app_cfg()
+    e.mute_app("Chrome", 3600)
+    res = e.evaluate(_hot_chrome(0), c)
+    assert {(a.rule, a.scope) for a in res.alerts} == {("cpu", "system"), ("app_cpu", "Safari")}
+    c.alerts.app_cpu.cooldown = 0
+    c.alerts.app_memory_gb.cooldown = 0
+    assert not [a for a in e.evaluate(_hot_chrome(3599), c).alerts if a.scope == "Chrome"]
+    late = {a.rule for a in e.evaluate(_hot_chrome(3600), c).alerts if a.scope == "Chrome"}
+    assert late == {"app_cpu", "app_memory_gb"}
+
+
+def test_mute_ignore_and_pause_are_independent():
+    e, c = Engine(), _app_cfg()
+    c.alerts.ignore_apps = ["Chrome"]
+    e.mute_app("Safari", 3600)
+    e.paused_until = 100.0
+    assert not e.evaluate(_hot_chrome(0), c).alerts
+    e.paused_until = 0.0
+    c.alerts.ignore_apps = []
+    assert {(a.rule, a.scope) for a in e.evaluate(_hot_chrome(5), c).alerts} >= {
+        ("app_cpu", "Chrome"), ("cpu", "system")}
+    assert e.app_muted("Safari", 5) and not e.app_muted("Chrome", 5)
+
+
+def test_pseudo_apps_and_system_rules_are_not_per_app():
+    from spike_log.alerts import per_app
+    from spike_log.collector import OTHER_APP
+
+    assert per_app("app_cpu", "Chrome") and per_app("app_memory_gb", "Chrome") and per_app("app_leak", "Chrome")
+    assert not per_app("app_cpu", OTHER_APP)
+    assert not per_app("cpu", "system") and not per_app("disk_free", "/")

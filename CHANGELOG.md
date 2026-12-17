@@ -9,6 +9,12 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Mute an app from its alert card**: a per-app card has a pull-down to stop alerts for that app for 1 hour,
+  or for good (`alerts.ignore_apps`, listed with Remove in the Settings tab). History still records the app, and
+  CPU, memory and disk alerts still fire.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

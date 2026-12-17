@@ -163,6 +163,14 @@ class Monitor:
             busy = time.monotonic() - t0
             self.stop_event.wait(max(self.interval / 2, self.interval - busy))  # D-047
 
+    def silence_app(self, name: str, seconds: int | None) -> None:
+        """Stop per-app alerts for `name`: for `seconds`, or for good when None (D-058)."""
+        if seconds is None:
+            config_mod.ignore_app(name, self.watcher.path)
+            return
+        self.engine.mute_app(name, time.time() + seconds)
+        log.info("Alerts for %r are off for %d s", name, seconds)
+
     def _tick_failed(self, exc: Exception) -> None:
         """Log a failure in full once; the same failure again only at DEBUG (D-048)."""
         what = f"{type(exc).__name__}: {exc}"
@@ -539,7 +547,7 @@ def run_menubar(to_file: bool) -> int:
     def show_card(a, seconds: int) -> None:
         try:
             if not cards:
-                cards.append(Cards(open_dashboard))
+                cards.append(Cards(open_dashboard, mon.silence_app))
             cards[0].show((a.rule, a.scope), a.title, a.message, a.ts, seconds)
         except Exception:
             log.exception("Could not show the alert card; sending a notification instead")

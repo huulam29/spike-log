@@ -533,3 +533,21 @@ keys that typing into the box never triggers. Each tab keeps its own filter, not
 - The charts and spike-log's own usage are never filtered: they describe the whole Mac.
 - Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
   the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
+
+### D-058: An app can be silenced for an hour or for good, and system alerts stay
+A per-app card (rules starting `app_`, never the pseudo-apps of D-005) has a **Mute** pull-down with
+"Don't alert for <App> for 1 hour" and "Never alert for <App>". Both only stop alerts: spikes and history
+are still recorded for the app (History keeps the truth), and nothing about the app itself is touched (P2).
+- The hour is held in memory by the alert engine, so a restart ends it. "Never" is the permanent list
+  `alerts.ignore_apps` in `config.toml`, the only place it lives; the two are never copied into each other.
+- The check is made where an alert would be raised, for per-app rules only. CPU, memory and disk alerts
+  still fire when their top app is on the list, so a real system problem is never hidden.
+- Names match exactly, including case, spaces and accents, as the card writes them: `chrome` is not
+  `Chrome`, and a name grouped by D-009 is the group's name.
+- Cards for the app close at once; the list takes effect on the next sample through the config reload.
+  The daemon adds a name by loading the file, appending and saving atomically; it refuses when the file
+  can't be parsed, so a hand edit being typed is never overwritten with defaults.
+- The list follows D-028: a value that isn't a list, or has over 200 names, is ignored with one log line;
+  blank, repeated, non-text and over-200-character entries are dropped. The Settings tab shows each name
+  as plain text with a Remove button, and on Save removes only the names removed there, so entries added
+  meanwhile by a card or by hand are kept. Reset to defaults empties the list.

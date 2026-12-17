@@ -1,6 +1,7 @@
 """Alert engine: sustained-threshold rules with cooldown, plus spike tracking (D-013)."""
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 
 from . import mempressure
@@ -112,6 +113,14 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
     return checks
 
 
+PER_APP_PREFIX = "app_"
+
+
+def per_app(rule: str, scope: str) -> bool:
+    """True for a rule about one real app; the pseudo-apps of D-005 never have one."""
+    return rule.startswith(PER_APP_PREFIX) and scope not in OTHER_APPS
+
+
 RULE_LABELS = {
     "cpu": "CPU",
     "memory": "Memory",
@@ -126,6 +135,24 @@ class Engine:
         self._state: dict[tuple[str, str], _State] = {}
         self.paused_until: float = 0.0
         self._last: float | None = None
+        self._app_mutes: dict[str, float] = {}
+        self._mutes_lock = threading.Lock()
+
+    def mute_app(self, name: str, until: float) -> None:
+        with self._mutes_lock:
+            self._app_mutes[name] = until
+
+    def app_muted(self, name: str, now: float) -> bool:
+        with self._mutes_lock:
+            until = self._app_mutes.get(name)
+            if until is not None and now >= until:
+                del self._app_mutes[name]
+                return False
+            return until is not None
+
+    def silenced(self, rule: str, scope: str, cfg: Config, now: float) -> bool:
+        """Per-app alerts for a muted or ignored app stay quiet; spikes and system rules are unaffected (D-058)."""
+        return per_app(rule, scope) and (scope in cfg.alerts.ignore_apps or self.app_muted(scope, now))
 
     def paused(self, now: float) -> bool:
         return now < self.paused_until
@@ -159,7 +186,8 @@ class Engine:
                     st.peak = c.value
                 res.spikes.append(SpikeEvent("update", c.rule, c.scope, now, c.value,
                                              c.top_apps if peak else None, peak))
-            if now - st.last_alert >= c.cfg.cooldown and not self.paused(now) and cfg.alerts.notifications:
+            if (now - st.last_alert >= c.cfg.cooldown and not self.paused(now) and cfg.alerts.notifications
+                    and not self.silenced(c.rule, c.scope, cfg, now)):
                 st.last_alert = now
                 res.alerts.append(Alert(now, c.rule, c.scope, c.value, c.threshold, c.title, c.message))
         for key in [k for k in self._state if k not in seen]:

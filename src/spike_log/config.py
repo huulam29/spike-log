@@ -46,6 +46,7 @@ class Alerts:
     disk_free: Rule = field(default_factory=lambda: Rule(threshold=10, duration=0, cooldown=3600))
     app_cpu: Rule = field(default_factory=lambda: Rule(threshold=80, duration=120))
     app_memory_gb: Rule = field(default_factory=lambda: Rule(threshold=4, duration=30))
+    ignore_apps: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -77,6 +78,9 @@ LIMITS: dict[str, tuple[float, float, type]] = {
     "cooldown": (0, 30 * 86400, int),
 }
 
+MAX_NAMES = 200
+MAX_NAME_LENGTH = 200
+
 LABELS = {
     "live_interval": "Live sample interval", "history_interval": "History interval",
     "retention_days": "Keep history (days)", "top_n": "Apps stored per record",
@@ -104,6 +108,26 @@ def check(path: str, val) -> tuple[object, str | None]:
     return val, None
 
 
+def clean_names(val, path: str = "list") -> list[str] | None:
+    """A list of names with blanks, non-strings, overlong names and repeats dropped; None when unusable."""
+    if not isinstance(val, list):
+        log.warning("Config %s = %r ignored: must be a list of names", path, val if len(str(val)) < 80 else "...")
+        return None
+    if len(val) > MAX_NAMES:
+        log.warning("Config %s ignored: %d names, at most %d allowed", path, len(val), MAX_NAMES)
+        return None
+    out: list[str] = []
+    dropped = 0
+    for item in val:
+        if not isinstance(item, str) or not item.strip() or len(item) > MAX_NAME_LENGTH or item in out:
+            dropped += 1
+            continue
+        out.append(item)
+    if dropped:
+        log.warning("Config %s: %d blank, repeated, too long or non-text entries dropped", path, dropped)
+    return out
+
+
 def _merge(dc_obj, data: dict, prefix: str = ""):
     """Overlay `data` onto `dc_obj`, ignoring unknown keys, bad types and out-of-range numbers."""
     for f in fields(dc_obj):
@@ -126,6 +150,10 @@ def _merge(dc_obj, data: dict, prefix: str = ""):
                 setattr(dc_obj, f.name, ok)
             else:
                 log.warning("Config %s = %r ignored (%s); using %r", path, val, why, cur)
+        elif isinstance(cur, list):
+            names = clean_names(val, path)
+            if names is not None:
+                setattr(dc_obj, f.name, names)
     return dc_obj
 
 
@@ -170,6 +198,31 @@ def save(cfg: Config, path: Path | None = None) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(tomli_w.dumps(cfg.to_dict()).encode())
     tmp.replace(path)
+
+
+def ignore_app(name: str, path: Path | None = None) -> bool:
+    """Add `name` to alerts.ignore_apps in the file; False, with a log line, when it can't be added."""
+    path = path or paths.config_file()
+    if not name.strip() or len(name) > MAX_NAME_LENGTH:
+        log.warning("Not ignoring %r: not a usable app name", name[:MAX_NAME_LENGTH])
+        return False
+    if path.exists():
+        try:
+            with path.open("rb") as fh:
+                tomllib.load(fh)
+        except (tomllib.TOMLDecodeError, OSError) as exc:
+            log.error("Not changing %s, it cannot be read: %s", path, exc)
+            return False
+    cfg = load(path)
+    if name in cfg.alerts.ignore_apps:
+        return True
+    if len(cfg.alerts.ignore_apps) >= MAX_NAMES:
+        log.warning("Not ignoring %r: the list already has %d apps", name, MAX_NAMES)
+        return False
+    cfg.alerts.ignore_apps.append(name)
+    save(cfg, path)
+    log.info("Alerts for %r are off (alerts.ignore_apps)", name)
+    return True
 
 
 def ensure_exists(path: Path | None = None) -> Path:
