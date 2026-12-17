@@ -807,3 +807,90 @@ async def test_history_filter_narrows_aggregated_rows(tmp_path):
         await _until(pilot, lambda: hv.aggregate == 3600 and 0 < rank.row_count < everything)
         await pilot.press("escape")
         await _until(pilot, lambda: box.value == "" and rank.row_count == everything)
+
+
+async def test_settings_has_a_row_and_unit_for_every_rule(tmp_path):
+    from spike_log.alerts import RULE_LABELS
+    from spike_log.tui.settings import UNITS
+
+    assert set(config.RULE_NAMES) == set(RULE_LABELS) == set(UNITS)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        for name in config.RULE_NAMES:
+            assert app.query_one(f"#{name}-enabled").value is True
+        assert all(len(u) <= 17 for u in UNITS.values())
+
+
+async def test_settings_switches_save_each_rule_and_keep_other_fields(tmp_path):
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        for name in config.RULE_NAMES:
+            app.query_one(f"#{name}-enabled").value = False
+        app.query_one("#cpu-threshold").value = "70"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: not config.load().alerts.cpu.enabled)
+        cfg = config.load()
+        assert [getattr(cfg.alerts, n).enabled for n in config.RULE_NAMES] == [False] * len(config.RULE_NAMES)
+        assert cfg.alerts.cpu.threshold == 70
+        assert cfg.alerts.memory.threshold == 90
+        assert cfg.alerts.disk_free.cooldown == 3600
+        app.query_one("#cpu-enabled").value = True
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.enabled)
+        assert not config.load().alerts.memory.enabled
+
+
+async def test_settings_reset_turns_every_rule_back_on(tmp_path):
+    cfg = config.Config()
+    for name in config.RULE_NAMES:
+        getattr(cfg.alerts, name).enabled = False
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#defaults"))
+        assert app.query_one("#cpu-enabled").value is False
+        app.query_one("#defaults").press()
+        await _until(pilot, lambda: all(config.load().alerts.__dict__[n].enabled for n in config.RULE_NAMES))
+        assert all(app.query_one(f"#{n}-enabled").value for n in config.RULE_NAMES)
+
+
+async def test_settings_shows_a_hand_edited_switch_and_save_keeps_it(tmp_path):
+    import os
+
+    from spike_log import paths
+
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        assert app.query_one("#app_cpu-enabled").value is True
+        cfg = config.load()
+        cfg.alerts.app_cpu.enabled = False
+        cfg.alerts.cpu.threshold = 55
+        config.save(cfg)
+        os.utime(paths.config_file(), (1, 1))
+        await pilot.press("1", "4")
+        await _until(pilot, lambda: app.query_one("#app_cpu-enabled").value is False)
+        app.query_one("#memory-threshold").value = "80"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.memory.threshold == 80)
+        saved = config.load()
+        assert saved.alerts.app_cpu.enabled is False
+        assert saved.alerts.cpu.threshold == 55
+
+
+async def test_pressure_switch_is_greyed_out_while_memory_is_off(tmp_path):
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        assert app.query_one("#pressure").disabled is False
+        app.query_one("#memory-enabled").value = False
+        await _until(pilot, lambda: app.query_one("#pressure").disabled)
+        app.query_one("#memory-enabled").value = True
+        await _until(pilot, lambda: not app.query_one("#pressure").disabled)

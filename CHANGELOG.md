@@ -9,6 +9,11 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Changed
+
+- In the Settings tab, "Also alert on critical memory pressure" is greyed out while the Memory rule is off,
+  and the rule table fits an 80-column terminal.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed

@@ -150,6 +150,11 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 A spike opens when a rule's duration is met, records the apps on top at its peak, and closes once the
 value stays back below (D-010). Sleep ends it (D-011).
 
+A rule switched off in Settings (`enabled = false`) is left out of the checks, so it raises no alerts and
+opens no spikes; its open spike closes the way a spike of a vanished app does. Pause and Show alerts off
+only suppress the notification; their spikes are still recorded. The memory-pressure option is part of the
+Memory rule and does nothing while Memory is off.
+
 ### 4.7 Menu bar
 
 Title `C 23% M 61%`. The dropdown shows memory, disks, top apps, recent alerts and spike-log's own use,

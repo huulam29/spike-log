@@ -83,3 +83,11 @@ def test_cards_stay_until_dismissed_by_default_and_take_whole_seconds(tmp_path):
     cfg = config.Config()
     cfg.alerts.card_seconds = 1.5
     assert config.errors(cfg) == ["Card closes after (s) must be a whole number"]
+
+
+def test_enabled_as_a_string_is_ignored_and_the_default_kept(tmp_path):
+    p = tmp_path / "config.toml"
+    p.write_text('[alerts.cpu]\nenabled = "no"\n[alerts.memory]\nenabled = false\n')
+    cfg = config.load(p)
+    assert cfg.alerts.cpu.enabled is True
+    assert cfg.alerts.memory.enabled is False

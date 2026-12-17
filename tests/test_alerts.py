@@ -123,3 +123,28 @@ def test_notifications_off():
     c.alerts.cpu.duration = 0
     res = e.evaluate(snap(0, cpu=99), c)
     assert not res.alerts and res.spikes
+
+
+def test_rule_turned_off_closes_its_open_spike_and_opens_no_new_one():
+    c = cfg()
+    c.alerts.cpu.duration = 0
+    e = Engine()
+    r = e.evaluate(snap(100, cpu=95), c)
+    assert [s.action for s in r.spikes] == ["open"] and len(r.alerts) == 1
+    c.alerts.cpu.enabled = False
+    r = e.evaluate(snap(105, cpu=95), c)
+    assert r.spikes == [] and r.alerts == []
+    r = e.evaluate(snap(116, cpu=95), c)
+    assert [(s.action, s.rule, s.ts) for s in r.spikes] == [("close", "cpu", 105)]
+    assert e.evaluate(snap(121, cpu=95), c).spikes == []
+    c.alerts.cpu.enabled = True
+    r = e.evaluate(snap(126, cpu=95), c)
+    assert [s.action for s in r.spikes] == ["open"]
+
+
+def test_memory_off_ignores_critical_pressure():
+    c = cfg()
+    c.alerts.memory.enabled = False
+    c.alerts.memory.duration = 0
+    r = Engine().evaluate(snap(100, mem=10, pressure=4), c)
+    assert r.alerts == [] and r.spikes == []
