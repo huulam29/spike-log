@@ -13,6 +13,7 @@ Everything the [README](../../README.md) leaves out: every command, key and file
 | `spike-log install-agent` / `uninstall-agent` | Turn start at login on / off |
 | `spike-log config` | Print the config file path |
 | `spike-log cleanup` | Delete expired history and compact the database now; it also runs daily |
+| `spike-log doctor` | Check the login item, `/bin/ps`, the history and the Command Line Tools; exits 1 if a check fails |
 
 ## Dashboard
 
@@ -153,6 +154,19 @@ the window. It can fire together with Disk free; each has its own cooldown. Deta
 If the history database can't be written, alerts keep working. A deleted file is replaced, and a damaged
 one is moved aside as `history.db.damaged-<time>`. Until the Stat Collector has done that, the dashboard
 shows empty history with a notice, and `status` and `cleanup` say the file is damaged.
+
+## Doctor
+
+`spike-log doctor` prints one line per check, a fix under each `warn` or `fail`, and a summary. Exit code
+0 means nothing failed (warnings are fine); 1 means at least one check failed. It only reads: it changes
+nothing, starts nothing and uses no network, so it can't tell whether a newer Command Line Tools exists.
+
+| Check | `ok` | `warn` / `fail` |
+|---|---|---|
+| Agent | The login item starts the current launcher and launchd has it loaded (no login item is `info`) | `fail`: its program is gone or not executable, as after a Homebrew upgrade; `warn`: another launcher, or not loaded |
+| System processes | `/bin/ps` is owned by root with the setuid bit | `warn`: system processes can't be read (`info` if `sampling.system_processes` is off) |
+| History | Quick check passes; size and write-ahead log size shown | `fail`: damaged; `warn`: busy, from a newer version, or no new sample while the Stat Collector runs (`info`: no history yet) |
+| Command Line Tools | `xcode-select -p` names a folder with git | `fail`: run `xcode-select --install` |
 
 ## Versions
 

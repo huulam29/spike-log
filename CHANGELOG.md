@@ -32,6 +32,8 @@ Versions and releases: docs/guides/releasing.md.
   or "no data" when spike-log was not recording.
 - Press **?** in the dashboard to list the keys that work on the tab you are on, or on an app's history
   screen; **?** or **Esc** closes the list. The footer shows the hint.
+- `spike-log doctor` checks the login item, `/bin/ps`, the history database and the Command Line Tools,
+  names a fix for each problem, and changes nothing.
 
 ### Changed
 

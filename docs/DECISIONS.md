@@ -686,3 +686,17 @@ everywhere. On an app's history screen it lists that screen's keys instead.
   positions and filters stay as they were (D-030).
 - Textual's own key panel is not used: it lists only the bindings shown in the footer, and has no place
   for the keys that are not bindings.
+
+### D-064: `spike-log doctor` only reads
+`doctor` runs four checks (login item, `/bin/ps` setuid root as D-003 needs, history database, Command Line
+Tools) and prints a status (`ok`, `warn`, `fail`, `info`), a message and, for `warn` and `fail`, one fix.
+It exits 1 when a check failed and 0 otherwise, so a warning never breaks a script. It never starts, stops,
+repairs or writes anything (P2, D-025): the database is opened read-only with the short `PRAGMA
+quick_check`, not `integrity_check`, and a write-ahead-log file nobody has open is opened `immutable` so
+the read creates no `-wal` or `-shm`. A locked file is busy, not damaged (D-025, D-048). A missing login
+item is `info` because start at login is optional; a missing history file is `info` too. A `/bin/ps`
+without the bit is a warning with no chmod advice, since SIP forbids it: update macOS or turn off
+`sampling.system_processes`. A stale newest sample is only a warning while the Stat Collector runs, after
+24 live intervals and at least two minutes, because the self-guard may sample up to 8× less often (D-017).
+Whether a newer Command Line Tools exists is not checked: it needs the network (P4). A check that raises
+becomes a `fail` line and the others still run.
