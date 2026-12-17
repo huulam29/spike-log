@@ -95,12 +95,13 @@ Every value below can be changed in the dashboard's Settings tab or in `config.t
 | One app's CPU | > 80% for 2 min |
 | One app's memory | > 4 GB for 30 s |
 | Thermal | macOS state at or above 2 (serious) for 30 s, 15 min cooldown |
+| One app's memory keeps growing | > 300 MB over 3 h, 6 h cooldown |
 
 Cooldown, unless listed: 10 min.
 
 | Silencing one app | How |
 |---|---|
-| For 1 hour | **Mute** on an app's card, then "Don't alert for <App> for 1 hour"; ends on a restart too |
+| For 1 hour | **Mute** on an app's card, then "Don't alert for <App> for 1 hour"; kept through a restart |
 | For good | **Mute**, then "Never alert for <App>": adds it to `alerts.ignore_apps`; the Settings tab's Ignored apps lists them, Remove undoes it |
 
 - Only per-app alerts go quiet. Spikes and history are still recorded, and CPU, memory and disk alerts
@@ -117,6 +118,13 @@ closes about 10 s later. "Also alert on critical memory pressure" belongs to the
 out while Memory is off.
 
 The thermal rule's threshold is the lowest state that alerts: 1 fair, 2 serious, 3 critical (`alerts.thermal.threshold`, 1 to 3). It is on after an upgrade; turn it off in Settings.
+
+The memory growth rule (`alerts.leak`) reads the history database every 10 minutes. Its `duration` is the
+hours to look at (2 h to 24 h, in seconds) and its `threshold` the growth in MB (1 to 100,000). It alerts
+when memory rose slice by slice over the window and is still at its peak: a jump that stays flat, a
+browser's rise and fall, and an app that restarted do not. It cannot see apps below the history recording
+limits above, and a sleep longer than the window delays it until the window refills. It only alerts;
+spike-log never quits anything on its own.
 
 | Alert cards | Default |
 |---|---|

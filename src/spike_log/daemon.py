@@ -20,10 +20,11 @@ import psutil
 from . import __version__, control, notify, paths, procinfo
 from . import config as config_mod
 from . import guard as guard_mod
+from . import leak as leak_mod
 from . import mutes as mutes_mod
 from . import store as store_mod
 from .alerts import GAP_INTERVALS, MIN_GAP_SECONDS, Alert, Engine, Result, SpikeEvent
-from .collector import SELF_APP, AppUsage, Collector, Snapshot
+from .collector import OTHER_APPS, SELF_APP, AppUsage, Collector, Snapshot
 from .store import Store
 
 log = logging.getLogger("spike_log")
@@ -33,6 +34,8 @@ ALERTS_PER_MINUTE = 5
 EXIT_RESTART = 75
 REOPEN_SECONDS = 30.0
 DAMAGED_FAILURES = 3
+LEAK_CHECK_SECONDS = 600.0
+LEAK_SKIP = frozenset(OTHER_APPS | {SELF_APP})
 
 
 def _autorelease_pool():
@@ -114,6 +117,8 @@ class Monitor:
         self._open_events: dict[tuple[str, str], SpikeEvent] = {}
         self._db_errors: dict[str, int] = {}
         self._next_open = 0.0
+        self.leaks: dict[str, leak_mod.Leak] = {}
+        self._next_leak = 0.0
         self._tick_error: str | None = None
         self.latest: Snapshot | None = None
         self._lock = threading.Lock()
@@ -207,9 +212,11 @@ class Monitor:
             log.info("Resumed after %.0f s without samples (sleep?)", now - self.last_tick)
             self.window = _Window()
             self.last_history = now
+            self._next_leak = 0.0
         self.last_tick = now
         self.latest = snap
         self.window.add(snap)
+        snap.leaks = self._check_leaks(now)
         self._handle(self.engine.evaluate(snap, self.cfg), snap)
         if now - self.last_history >= self.cfg.sampling.history_interval:
             agg = self.window.result()
@@ -226,6 +233,20 @@ class Monitor:
             self.last_prune = now
             self.maybe_cleanup(now)
         return snap
+
+    def _check_leaks(self, now: float) -> dict[str, leak_mod.Leak]:
+        """Apps whose memory keeps growing, looked up in the database at most every 10 minutes (D-060)."""
+        rule = self.cfg.alerts.leak
+        if not rule.enabled:
+            self.leaks = {}
+            self._next_leak = 0.0
+        elif now >= self._next_leak:
+            self._next_leak = now + LEAK_CHECK_SECONDS
+            rows = self._db("look for apps whose memory keeps growing", "leak_rows",
+                            now - 2 * rule.duration, leak_mod.BUCKET_SECONDS)
+            self.leaks = {} if rows is None else leak_mod.find_leaks(
+                rows, now, rule.duration, int(rule.threshold * leak_mod.MB), LEAK_SKIP)
+        return self.leaks
 
     def maybe_cleanup(self, now: float | None = None) -> None:
         """Daily database maintenance (also run at start-up when a day or more has passed)."""

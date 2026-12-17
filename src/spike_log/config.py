@@ -47,6 +47,7 @@ class Alerts:
     app_cpu: Rule = field(default_factory=lambda: Rule(threshold=80, duration=120))
     app_memory_gb: Rule = field(default_factory=lambda: Rule(threshold=4, duration=30))
     thermal: Rule = field(default_factory=lambda: Rule(threshold=2, duration=30, cooldown=900))
+    leak: Rule = field(default_factory=lambda: Rule(threshold=300, duration=10800, cooldown=21600))
     ignore_apps: list[str] = field(default_factory=list)
 
 
@@ -59,7 +60,7 @@ class Config:
         return asdict(self)
 
 
-RULE_NAMES = ("cpu", "memory", "disk_free", "app_cpu", "app_memory_gb", "thermal")
+RULE_NAMES = ("cpu", "memory", "disk_free", "app_cpu", "app_memory_gb", "thermal", "leak")
 
 
 LIMITS: dict[str, tuple[float, float, type]] = {
@@ -75,6 +76,8 @@ LIMITS: dict[str, tuple[float, float, type]] = {
     "alerts.app_cpu.threshold": (0, 100_000, float),
     "alerts.app_memory_gb.threshold": (0, 100_000, float),
     "alerts.thermal.threshold": (1, 3, int),
+    "alerts.leak.threshold": (1, 100_000, float),
+    "alerts.leak.duration": (7200, 86400, int),
     "alerts.card_seconds": (0, 86400, int),
     "duration": (0, 86400, int),
     "cooldown": (0, 30 * 86400, int),

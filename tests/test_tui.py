@@ -864,7 +864,7 @@ async def test_settings_has_a_row_and_unit_for_every_rule(tmp_path):
     from spike_log.alerts import RULE_LABELS
     from spike_log.tui.settings import UNITS
 
-    assert set(config.RULE_NAMES) == set(RULE_LABELS) == set(UNITS)
+    assert set(config.RULE_NAMES) <= set(RULE_LABELS) and set(config.RULE_NAMES) == set(UNITS)
     app = SpikeLogApp(store=seeded_store(tmp_path))
     async with app.run_test(size=(80, 24)) as pilot:
         await pilot.press("4")

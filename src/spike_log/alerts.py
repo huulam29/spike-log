@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from . import leak as leak_mod
 from . import mempressure, thermal
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
@@ -119,6 +120,15 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                             snap.thermal >= a.thermal.threshold, a.thermal, "Mac is throttling",
                             f"macOS is slowing the Mac down (thermal state: {level}). {lead_cpu}".rstrip(),
                             top_cpu))
+    if a.leak.enabled:
+        engine_rule = replace(a.leak, duration=0)
+        for name, lk in snap.leaks.items():
+            hours = f"{lk.hours:g}"
+            checks.append(Check("app_leak", name, lk.end / GB, a.leak.threshold, True, engine_rule,
+                                f"{name} keeps growing in memory",
+                                f"{name}: memory grew from {leak_mod.fmt_memory(lk.start)} to "
+                                f"{leak_mod.fmt_memory(lk.end)} over {hours} h",
+                                [{"app": name, "cpu": 0.0, "rss": lk.end, "kind": "mem"}]))
     return checks
 
 
@@ -137,6 +147,8 @@ RULE_LABELS = {
     "app_cpu": "App CPU",
     "app_memory_gb": "App memory",
     "thermal": "Thermal",
+    "app_leak": "App memory growth",
+    "leak": "App memory growth",
 }
 
 

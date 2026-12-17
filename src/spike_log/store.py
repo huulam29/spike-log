@@ -349,6 +349,13 @@ class Store:
         by_ts = {r["ts"]: (r["cpu"], r["rss"]) for r in found}
         return [(t, *by_ts.get(t, (0.0, 0))) for t in ticks]
 
+    def leak_rows(self, since: float, bucket: int) -> list[tuple[str, float, int]]:
+        """(app, bucket start, peak rss) per app per `bucket` seconds since `since`, for the leak detector."""
+        rows = self.db.execute(
+            """SELECT app, CAST(ts / ? AS INTEGER) * ? AS b, MAX(rss) FROM app_usage WHERE ts>=?
+               GROUP BY app, b ORDER BY app, b""", (bucket, bucket, since)).fetchall()
+        return [(r[0], r[1], r[2]) for r in rows]
+
     def app_spikes(self, app: str, since: float) -> list[Spike]:
         """Spikes about this app (per-app rules) or where it was among the top apps at the peak."""
         needle = f'"app": {json.dumps(app)}'

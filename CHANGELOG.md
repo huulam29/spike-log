@@ -20,6 +20,10 @@ Versions and releases: docs/guides/releasing.md.
 - **Thermal alerts.** spike-log now alerts when macOS slows the Mac down to stay cool (thermal state
   serious by default, adjustable), naming the state and the apps using the most CPU. It is **on by default for
   everyone after the upgrade**; change the level or turn it off in Settings (Thermal row).
+- **Memory growth alert**: an alert when one app's memory keeps growing for hours (by default 300 MB
+  over 3 h), such as "Safari: memory grew from 1.2 GB to 2.8 GB over 3 h". A jump that stays flat, a
+  rise and fall, or a restarted app does not alert. It has its own row in Settings and its spikes open
+  the app's history. Apps below the history recording limits are not seen.
 
 ### Changed
 

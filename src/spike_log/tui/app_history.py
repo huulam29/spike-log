@@ -156,7 +156,7 @@ class AppHistoryScreen(Screen):
                 peak = f"{sp.peak:.0f}% free"
             elif sp.rule == "thermal":
                 peak = thermal.label(int(sp.peak))
-            elif sp.rule == "app_memory_gb":
+            elif sp.rule in ("app_memory_gb", "app_leak"):
                 peak = f"{sp.peak:.1f} GB"
             else:
                 peak = f"{sp.peak:.0f}%"
