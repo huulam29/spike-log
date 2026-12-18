@@ -4,10 +4,13 @@ from pathlib import Path
 import pytest
 from textual.widgets import DataTable, Input, Select
 
+from helpers import snap
+from spike_log.collector import AppUsage, Collector
 from spike_log.tui import keys_help
 from spike_log.tui.app import SpikeLogApp
 from spike_log.tui.app_history import AppHistoryScreen
 from spike_log.tui.keys_help import KeysScreen
+from spike_log.tui.live import LiveView
 from spike_log.tui.quit_dialog import QuitDialog
 from test_tui import _until, seeded_store
 
@@ -83,20 +86,24 @@ async def test_question_mark_lists_the_keys_of_each_tab(tmp_path, key, tab, expe
         await _until(pilot, lambda: not isinstance(app.screen, KeysScreen))
 
 
-async def test_escape_closes_and_focus_and_the_view_stay_put(tmp_path):
+async def test_escape_closes_and_focus_and_the_view_stay_put(tmp_path, monkeypatch):
+    steady = snap(1, apps=[AppUsage(f"App{i}", 50.0 - i, 100 * 2**20, 1) for i in range(5)])
+    monkeypatch.setattr(Collector, "sample", lambda self: steady)
     app = SpikeLogApp(store=seeded_store(tmp_path))
     async with app.run_test(size=(160, 50)) as pilot:
-        await _until(pilot, lambda: app.query_one("#live-apps").row_count > 1)
+        await _until(pilot, lambda: app.query_one("#live-apps").row_count == 5)
         table = app.query_one("#live-apps", DataTable)
+        live = app.query_one(LiveView)
         table.focus()
+        await _until(pilot, lambda: table.has_focus)
         await pilot.press("down")
         await _until(pilot, lambda: table.cursor_row == 1)
-        before = (table.cursor_row, table.scroll_y, app.focused)
+        before = (table.cursor_row, table.scroll_y, app.focused, live._shown[1][0])
         await pilot.press("question_mark")
         await _until(pilot, lambda: isinstance(app.screen, KeysScreen))
         await pilot.press("escape")
         await _until(pilot, lambda: not isinstance(app.screen, KeysScreen) and app.focused is table)
-        assert (table.cursor_row, table.scroll_y, app.focused) == before
+        assert (table.cursor_row, table.scroll_y, app.focused, live._shown[table.cursor_row][0]) == before
 
 
 async def type_question_mark_in_the_filter(app, pilot, key, name, box_id):
