@@ -1,16 +1,22 @@
 """Alert engine: sustained-threshold rules with cooldown, plus spike tracking (D-013)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import logging
+from dataclasses import dataclass, field, replace
 
-from . import mempressure
+from . import forecast, mempressure, thermal
+from . import leak as leak_mod
 from .collector import OTHER_APPS, Snapshot
 from .config import Config, Rule
+from .mutes import Mutes
+
+log = logging.getLogger(__name__)
 
 GB = 1024**3
 CLEAR_AFTER_SECONDS = 10.0
 GAP_INTERVALS = 3
 MIN_GAP_SECONDS = 60.0
+TREND_RULES = {"disk_forecast"}  # D-061
 
 
 @dataclass
@@ -92,6 +98,13 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                                 f"{d.label}: {d.percent_free:.0f}% free ({d.free / GB:.1f} GB, "
                                 f"limit {a.disk_free.threshold:g}%)",
                                 []))
+    if a.disk_forecast.enabled:
+        shown = {d.label for d in snap.disks}
+        limit = a.disk_forecast.threshold
+        for label, found in snap.forecasts.items():
+            if label in shown:
+                checks.append(Check("disk_forecast", label, found.hours, limit, found.hours < limit,
+                                    a.disk_forecast, "Disk filling up", forecast.message(label, found), []))
     if a.app_cpu.enabled:
         for app in snap.apps:
             if app.cpu > a.app_cpu.threshold and app.name not in OTHER_APPS:
@@ -109,26 +122,53 @@ def build_checks(snap: Snapshot, cfg: Config) -> list[Check]:
                                     f"{app.name} is using a lot of memory",
                                     f"{app.name}: {gb:.1f} GB (limit {a.app_memory_gb.threshold:g} GB)",
                                     _apps([app], "mem")))
+    if a.thermal.enabled:
+        level = thermal.label(snap.thermal)
+        checks.append(Check("thermal", "system", snap.thermal, a.thermal.threshold,
+                            snap.thermal >= a.thermal.threshold, a.thermal, "Mac is throttling",
+                            f"macOS is slowing the Mac down (thermal state: {level}). {lead_cpu}".rstrip(),
+                            top_cpu))
+    if a.leak.enabled:
+        engine_rule = replace(a.leak, duration=0)
+        for name, lk in snap.leaks.items():
+            hours = f"{lk.hours:g}"
+            checks.append(Check("app_leak", name, lk.end / GB, a.leak.threshold, True, engine_rule,
+                                f"{name} keeps growing in memory",
+                                f"{name}: memory grew from {leak_mod.fmt_memory(lk.start)} to "
+                                f"{leak_mod.fmt_memory(lk.end)} over {hours} h",
+                                [{"app": name, "cpu": 0.0, "rss": lk.end, "kind": "mem"}]))
     return checks
+
+
+PER_APP_PREFIX = "app_"
+
+
+def per_app(rule: str, scope: str) -> bool:
+    """True for a rule about one real app; the pseudo-apps of D-005 never have one."""
+    return rule.startswith(PER_APP_PREFIX) and scope not in OTHER_APPS
 
 
 RULE_LABELS = {
     "cpu": "CPU",
     "memory": "Memory",
     "disk_free": "Disk free",
+    "disk_forecast": "Disk forecast",
     "app_cpu": "App CPU",
     "app_memory_gb": "App memory",
+    "thermal": "Thermal",
+    "app_leak": "App memory growth",
+    "leak": "App memory growth",
 }
 
 
 class Engine:
-    def __init__(self) -> None:
+    def __init__(self, mutes: Mutes | None = None) -> None:
         self._state: dict[tuple[str, str], _State] = {}
-        self.paused_until: float = 0.0
+        self.mutes = Mutes() if mutes is None else mutes
         self._last: float | None = None
 
-    def paused(self, now: float) -> bool:
-        return now < self.paused_until
+    def silenced(self, rule: str, scope: str, cfg: Config) -> bool:
+        return per_app(rule, scope) and scope in cfg.alerts.ignore_apps  # D-058
 
     def evaluate(self, snap: Snapshot, cfg: Config, now: float | None = None) -> Result:
         now = snap.ts if now is None else now
@@ -148,18 +188,23 @@ class Engine:
             st.first_clear = None
             if st.first_breach is None:
                 st.first_breach = now
-            if now - st.first_breach < c.cfg.duration:
+            if c.rule not in TREND_RULES and now - st.first_breach < c.cfg.duration:  # D-061
                 continue
             if not st.spike_open:
                 st.spike_open, st.peak = True, c.value
                 res.spikes.append(SpikeEvent("open", c.rule, c.scope, st.first_breach, c.value, c.top_apps, True))
             else:
-                peak = c.value > st.peak
+                peak = c.value > st.peak and c.rule not in TREND_RULES
                 if peak:
                     st.peak = c.value
                 res.spikes.append(SpikeEvent("update", c.rule, c.scope, now, c.value,
                                              c.top_apps if peak else None, peak))
-            if now - st.last_alert >= c.cfg.cooldown and not self.paused(now) and cfg.alerts.notifications:
+            if not cfg.alerts.notifications:
+                continue
+            if self.mutes.is_muted(c.rule, c.scope, now) or self.silenced(c.rule, c.scope, cfg):
+                st.last_alert = float("-inf")  # D-058
+                log.debug("Muted alert: %s %s", c.rule, c.scope)
+            elif now - st.last_alert >= c.cfg.cooldown:
                 st.last_alert = now
                 res.alerts.append(Alert(now, c.rule, c.scope, c.value, c.threshold, c.title, c.message))
         for key in [k for k in self._state if k not in seen]:

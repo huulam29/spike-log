@@ -5,6 +5,8 @@ import logging
 import time
 from collections.abc import Callable
 
+from .alerts import per_app
+
 log = logging.getLogger(__name__)
 
 WIDTH = 360.0
@@ -13,6 +15,8 @@ CARD_GAP = 8.0
 CARD_PADDING = 14.0
 CLOSE_SIZE = 16.0
 MAX_CARDS = 4
+MUTE_SECONDS = 3600
+SNOOZE_CHOICES = (("15 minutes", 900), ("1 hour", 3600))
 
 
 def stack_frames(visible: tuple[float, float, float, float], heights: list[float],
@@ -26,6 +30,18 @@ def stack_frames(visible: tuple[float, float, float, float], heights: list[float
         out.append((x, top - h, width, h))
         top -= h + gap
     return out
+
+
+def menu_items(rule: str, scope: str) -> list[tuple[str, str, int | None]]:
+    """The card's pull-down as (title, kind, seconds): kind "snooze" or "mute"; seconds None means always (D-058)."""
+    if rule == "more":
+        return []
+    items: list[tuple[str, str, int | None]] = [
+        (f"Snooze for {text}", "snooze", secs) for text, secs in SNOOZE_CHOICES]
+    if per_app(rule, scope):
+        items += [(f"Don't alert for {scope} for 1 hour", "mute", MUTE_SECONDS),
+                  (f"Never alert for {scope}", "mute", None)]
+    return items
 
 
 def _when(ts: float) -> str:
@@ -53,6 +69,16 @@ def _target_class():
                 except Exception:
                     log.exception("Could not open the dashboard")
 
+            def muteApp_(self, sender):  # noqa: N802
+                kind, rule, scope = sender.representedObject()
+                self.owner._chosen(kind, rule, scope, sender.tag())
+
+            def menuWillOpen_(self, menu):  # noqa: N802
+                self.owner._menu_state(menu, True)
+
+            def menuDidClose_(self, menu):  # noqa: N802
+                self.owner._menu_state(menu, False)
+
             def mouseEntered_(self, event):  # noqa: N802
                 self.owner._pause(event.window())
 
@@ -66,8 +92,13 @@ def _target_class():
 class Cards:
     """The cards on screen. `open_dashboard` is called by the card's button."""
 
-    def __init__(self, open_dashboard: Callable[[], None]) -> None:
+    def __init__(self, open_dashboard: Callable[[], None],
+                 on_mute: Callable[[str, int | None], None] | None = None,
+                 on_snooze: Callable[[str, str, int], None] | None = None) -> None:
         self._open_dashboard = open_dashboard
+        self._on_mute = on_mute
+        self._on_snooze = on_snooze
+        self._menus: list[tuple[object, object]] = []
         self._cards: list[dict] = []
         self._target = _target_class().alloc().init()
         self._target.owner = self
@@ -82,7 +113,7 @@ class Cards:
             self._hide(old)
         if count > 1:
             title = f"{title} ({count}×)"
-        panel = self._build(title, message, ts)
+        panel = self._build(title, message, ts, self._entries(key), key)
         card = {"key": key, "panel": panel, "count": count, "timer": None, "seconds": seconds}
         self._cards.insert(0, card)
         for extra in self._cards[MAX_CARDS:]:
@@ -94,6 +125,10 @@ class Cards:
             self._watch_pointer(panel)
             self._start(card)
 
+    def _entries(self, key: tuple) -> list[tuple[str, str, int | None]]:
+        allowed = {"snooze": self._on_snooze, "mute": self._on_mute}
+        return [e for e in menu_items(*key) if allowed[e[1]] is not None]
+
     def dismiss_all(self) -> None:
         for c in self._cards:
             self._hide(c)
@@ -103,12 +138,12 @@ class Cards:
         return len(self._cards)
 
 
-    @staticmethod
-    def _hide(card: dict) -> None:
+    def _hide(self, card: dict) -> None:
         if card["timer"] is not None:
             card["timer"].invalidate()
             card["timer"] = None
         card["panel"].orderOut_(None)
+        self._menus = [(m, p) for m, p in self._menus if p != card["panel"]]
 
     def _watch_pointer(self, panel) -> None:
         from AppKit import (
@@ -153,6 +188,32 @@ class Cards:
             self._cards.remove(card)
             self._layout()
 
+    def _menu_state(self, menu, opened: bool) -> None:
+        """An open pull-down counts as the pointer being over the card, so a timed card stays (D-053)."""
+        panel = next((p for m, p in self._menus if m == menu), None)
+        if panel is None:
+            return
+        if opened:
+            self._pause(panel)
+        else:
+            self._resume(panel)
+
+    def _chosen(self, kind: str, rule: str, scope: str, seconds: int) -> None:
+        """Run a pull-down choice, then close the cards it covers. Nothing about the app changes (P2)."""
+        try:
+            if kind == "snooze":
+                self._on_snooze(rule, scope, seconds)
+            else:
+                self._on_mute(scope, seconds or None)
+        except Exception:
+            log.exception("Could not silence alerts for %r", scope)
+            return
+        covered = (lambda k: k == (rule, scope)) if kind == "snooze" else (lambda k: per_app(*k) and k[1] == scope)
+        for c in [c for c in self._cards if covered(c["key"])]:
+            self._hide(c)
+            self._cards.remove(c)
+        self._layout()
+
     def _close_panel_of(self, sender) -> None:
         win = sender.window()
         for c in self._cards:
@@ -191,7 +252,29 @@ class Cards:
         b.setFrame_(((x, y), (CLOSE_SIZE, CLOSE_SIZE)))
         return b
 
-    def _build(self, title: str, message: str, ts: float):
+    def _mute_menu(self, entries: list[tuple[str, str, int | None]], key: tuple, x_right: float):
+        """A pull-down button at `x_right` listing `entries`; returns it with its width."""
+        from AppKit import NSBezelStyleRounded, NSPopUpButton
+
+        pop = NSPopUpButton.alloc().initWithFrame_pullsDown_(((0, CARD_PADDING), (0, 24.0)), True)
+        pop.setBezelStyle_(NSBezelStyleRounded)
+        pop.addItemWithTitle_("Snooze")
+        pop.setIdentifier_("snooze")
+        pop.menu().setDelegate_(self._target)
+        for text, kind, seconds in entries:
+            pop.addItemWithTitle_(text)
+            item = pop.lastItem()
+            item.setTarget_(self._target)
+            item.setAction_("muteApp:")
+            item.setTag_(seconds or 0)
+            item.setRepresentedObject_((kind, key[0], key[1]))
+        pop.sizeToFit()
+        w = pop.frame().size.width
+        pop.setFrame_(((x_right - w, CARD_PADDING), (w, 24.0)))
+        return pop, w
+
+    def _build(self, title: str, message: str, ts: float, entries: list[tuple[str, str, int | None]] | None = None,
+               key: tuple = ("", "")):
         from AppKit import (
             NSBackingStoreBuffered,
             NSBezelStyleRounded,
@@ -283,5 +366,9 @@ class Cards:
             return w
 
         w = button("Dismiss", "dismiss:", WIDTH - CARD_PADDING, default=True)
-        button("Open dashboard", "openDashboard:", WIDTH - CARD_PADDING - w - 8)
+        w2 = button("Open dashboard", "openDashboard:", WIDTH - CARD_PADDING - w - 8)
+        if entries:
+            pop, _ = self._mute_menu(entries, key, WIDTH - CARD_PADDING - w - w2 - 16)
+            bg.addSubview_(pop)
+            self._menus.append((pop.menu(), panel))
         return panel

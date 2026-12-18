@@ -432,3 +432,40 @@ def test_menu_bar_app_has_no_dock_icon():
     app.setActivationPolicy_(appkit.NSApplicationActivationPolicyRegular)
     menu_bar_only()
     assert app.activationPolicy() == appkit.NSApplicationActivationPolicyAccessory
+
+
+def test_silence_app_for_an_hour_mutes_and_saves_them(tmp_path):
+    from spike_log import config, paths
+
+    m = Monitor()
+    m.silence_app("Chrome", 3600)
+    assert "Chrome" in m.mutes.muted_apps(time.time())
+    assert not paths.config_file().exists() or config.load().alerts.ignore_apps == []
+    m.close()
+
+
+def test_silence_app_always_writes_the_config_and_the_next_sample_uses_it():
+    import os
+
+    from spike_log import config, paths
+
+    m = Monitor()
+    m.silence_app("Google Chrome", None)
+    os.utime(paths.config_file(), (1, 1))
+    assert config.load().alerts.ignore_apps == ["Google Chrome"]
+    assert m.watcher.poll()
+    assert m.cfg.alerts.ignore_apps == ["Google Chrome"]
+    assert "Google Chrome" not in m.mutes.muted_apps(time.time()), "the permanent list is not a timed mute"
+    m.close()
+
+
+def test_snooze_silences_one_rule_and_scope_and_saves_it():
+    from spike_log import mutes
+
+    m = Monitor()
+    m.snooze("disk_free", "Macintosh HD", 900)
+    now = time.time()
+    assert m.mutes.is_muted("disk_free", "Macintosh HD", now)
+    assert not m.mutes.is_muted("disk_free", "Other", now) and not m.mutes.is_muted("cpu", "system", now)
+    assert mutes.load().is_muted("disk_free", "Macintosh HD", now)
+    m.close()

@@ -807,3 +807,228 @@ async def test_history_filter_narrows_aggregated_rows(tmp_path):
         await _until(pilot, lambda: hv.aggregate == 3600 and 0 < rank.row_count < everything)
         await pilot.press("escape")
         await _until(pilot, lambda: box.value == "" and rank.row_count == everything)
+
+
+async def test_settings_lists_ignored_apps_removes_one_and_keeps_the_rest(tmp_path):
+    from textual.widgets import Button
+
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["[/]", "Zed", "Alpha", "[bold]x"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 4)
+        assert [b.name for b in app.query("#ignored-list .remove")] == ["[/]", "Zed", "Alpha", "[bold]x"]
+        app.query("#ignored-list .remove").first(Button).press()
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 3)
+        added = config.load()
+        added.alerts.ignore_apps.append("Added meanwhile")
+        config.save(added)
+        app.query_one("#cpu-threshold").value = "70"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.threshold == 70)
+        assert config.load().alerts.ignore_apps == ["Zed", "Alpha", "[bold]x", "Added meanwhile"]
+        assert "Saved" in str(app.query_one("#settings-msg").render())
+
+
+async def test_settings_save_without_touching_the_list_keeps_order(tmp_path):
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["Zed", "Alpha", "Mid"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        app.query_one("#cpu-threshold").value = "71"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.threshold == 71)
+        assert config.load().alerts.ignore_apps == ["Zed", "Alpha", "Mid"]
+
+
+async def test_settings_reset_to_defaults_empties_the_ignored_list(tmp_path):
+    cfg = config.load()
+    cfg.alerts.ignore_apps = ["Zed"]
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 1)
+        app.query_one("#defaults").press()
+        await _until(pilot, lambda: len(app.query("#ignored-list .remove")) == 0)
+        assert config.load().alerts.ignore_apps == []
+        assert "ignored apps" in str(app.query_one("#settings-msg").render())
+
+
+async def test_settings_has_a_row_and_unit_for_every_rule(tmp_path):
+    from spike_log.alerts import RULE_LABELS
+    from spike_log.tui.settings import UNITS
+
+    assert set(config.RULE_NAMES) <= set(RULE_LABELS) and set(config.RULE_NAMES) == set(UNITS)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        for name in config.RULE_NAMES:
+            assert app.query_one(f"#{name}-enabled").value is True
+        assert all(len(u) <= 17 for u in UNITS.values())
+
+
+async def test_settings_switches_save_each_rule_and_keep_other_fields(tmp_path):
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        for name in config.RULE_NAMES:
+            app.query_one(f"#{name}-enabled").value = False
+        app.query_one("#cpu-threshold").value = "70"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: not config.load().alerts.cpu.enabled)
+        cfg = config.load()
+        assert [getattr(cfg.alerts, n).enabled for n in config.RULE_NAMES] == [False] * len(config.RULE_NAMES)
+        assert cfg.alerts.cpu.threshold == 70
+        assert cfg.alerts.memory.threshold == 90
+        assert cfg.alerts.disk_free.cooldown == 3600
+        app.query_one("#cpu-enabled").value = True
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.cpu.enabled)
+        assert not config.load().alerts.memory.enabled
+
+
+async def test_settings_reset_turns_every_rule_back_on(tmp_path):
+    cfg = config.Config()
+    for name in config.RULE_NAMES:
+        getattr(cfg.alerts, name).enabled = False
+    config.save(cfg)
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#defaults"))
+        assert app.query_one("#cpu-enabled").value is False
+        app.query_one("#defaults").press()
+        await _until(pilot, lambda: all(config.load().alerts.__dict__[n].enabled for n in config.RULE_NAMES))
+        assert all(app.query_one(f"#{n}-enabled").value for n in config.RULE_NAMES)
+
+
+async def test_settings_shows_a_hand_edited_switch_and_save_keeps_it(tmp_path):
+    import os
+
+    from spike_log import paths
+
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        assert app.query_one("#app_cpu-enabled").value is True
+        cfg = config.load()
+        cfg.alerts.app_cpu.enabled = False
+        cfg.alerts.cpu.threshold = 55
+        config.save(cfg)
+        os.utime(paths.config_file(), (1, 1))
+        await pilot.press("1", "4")
+        await _until(pilot, lambda: app.query_one("#app_cpu-enabled").value is False)
+        app.query_one("#memory-threshold").value = "80"
+        app.query_one("#save").press()
+        await _until(pilot, lambda: config.load().alerts.memory.threshold == 80)
+        saved = config.load()
+        assert saved.alerts.app_cpu.enabled is False
+        assert saved.alerts.cpu.threshold == 55
+
+
+async def test_pressure_switch_is_greyed_out_while_memory_is_off(tmp_path):
+    app = SpikeLogApp(store=seeded_store(tmp_path))
+    async with app.run_test(size=(160, 60)) as pilot:
+        await pilot.press("4")
+        await _until(pilot, lambda: app.query("#save"))
+        assert app.query_one("#pressure").disabled is False
+        app.query_one("#memory-enabled").value = False
+        await _until(pilot, lambda: app.query_one("#pressure").disabled)
+        app.query_one("#memory-enabled").value = True
+        await _until(pilot, lambda: not app.query_one("#pressure").disabled)
+
+
+def test_yesterday_bounds_follow_the_local_day(monkeypatch):
+    import os
+    from datetime import datetime
+
+    from spike_log.tui.history import yesterday_bounds
+
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        for day, hours in (("2026-03-09", 23), ("2026-11-02", 25), ("2026-06-10", 24)):
+            now = datetime.fromisoformat(f"{day}T00:00:30").timestamp()
+            start, end = yesterday_bounds(now)
+            assert (end - start) / 3600 == hours, day
+            assert datetime.fromtimestamp(end).isoformat() == f"{day}T00:00:00"
+        late = datetime.fromisoformat("2026-06-10T23:59:59").timestamp()
+        assert yesterday_bounds(late) == yesterday_bounds(late - 3600)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+        assert os.environ.get("TZ") is None
+
+
+def test_daily_line_texts():
+    from spike_log.store import DaySummary
+    from spike_log.tui.history import daily_line
+
+    assert daily_line(DaySummary(0, 0, None)).plain == "Yesterday: no data"
+    assert daily_line(DaySummary(5, 0, None)).plain == "Yesterday: no spikes"
+    assert daily_line(DaySummary(5, 1, "Safari")).plain == "Yesterday: 1 spike, mostly Safari"
+    assert daily_line(DaySummary(5, 4, "Chrome")).plain == "Yesterday: 4 spikes, mostly Chrome"
+    assert daily_line(DaySummary(5, 2, None)).plain == "Yesterday: 2 spikes"
+    for name in MARKUP_NAMES:
+        assert daily_line(DaySummary(5, 2, name)).plain == f"Yesterday: 2 spikes, mostly {name}"
+
+
+class CountingStore(Store):
+    queries = 0
+
+    def day_summary(self, start, end):
+        self.queries += 1
+        return super().day_summary(start, end)
+
+
+async def test_history_daily_line(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from spike_log.tui import history
+
+    st = CountingStore(tmp_path / "h.db")
+    noon = datetime.fromisoformat("2026-06-10T12:00:00").timestamp()
+    yesterday = noon - 86400
+    st.add_snapshot(snap(yesterday), top_n=5)
+    st.open_spike("cpu", "system", yesterday, 90, [{"app": "[bold]x", "cpu": 1, "rss": 1, "kind": "cpu"}])
+    monkeypatch.setattr(history.time, "time", lambda: noon)
+    app = SpikeLogApp(store=st)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause(0.5)
+        assert st.queries == 0, "queried while History was hidden"
+        daily = app.query_one("#hist-daily")
+        await pilot.press("2")
+        await _until(pilot, lambda: "Yesterday" in str(daily.render()))
+        assert str(daily.render()) == "Yesterday: 1 spike, mostly [bold]x"
+        app.query_one("#hist-range").value = 3600
+        app.query_one("#hist-agg").value = 3600
+        app.query_one("#hist-filter").value = "zzz"
+        await pilot.pause(0.3)
+        assert str(daily.render()) == "Yesterday: 1 spike, mostly [bold]x"
+        monkeypatch.setattr(history.time, "time", lambda: noon + 86400)
+        app.query_one(HistoryView).load()
+        await _until(pilot, lambda: "no data" in str(daily.render()))
+        await pilot.press("1")
+        queries = st.queries
+        await pilot.pause(0.3)
+        assert st.queries == queries
+
+
+async def test_history_daily_line_on_a_damaged_file():
+    from spike_log import paths
+
+    paths.db_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.db_file().write_bytes(b"not a database" * 1000)
+    app = SpikeLogApp()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press("2")
+        await _until(pilot, lambda: "Yesterday: no data" in str(app.query_one("#hist-daily").render()))

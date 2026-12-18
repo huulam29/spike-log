@@ -71,12 +71,16 @@ src/spike_log/
   collector.py        Snapshot of CPU, memory, disks and per-app usage
   apps.py             process → app name
   mempressure.py      memory pressure
+  thermal.py          macOS thermal state
   alerts.py           alert rules and spikes (pure logic)
+  leak.py             finds apps whose memory keeps growing (pure logic)
+  forecast.py         disk-full forecast and its wording
   cards.py            alert cards
   notify.py           notifications
   store.py            SQLite history
   config.py           settings, their limits, reload
   control.py          start, stop, status, start at login
+  doctor.py           `spike-log doctor`: read-only health checks
   selfusage.py        spike-log's own CPU and memory
   proccontrol.py      Quit / Force Quit on request
   paths.py            file locations
@@ -142,13 +146,25 @@ A live sample feeds the menu bar and the alerts. A history row sums up the live 
 - A rule fires when a value stays past its threshold for its duration, then waits a cooldown (D-012).
 - The alert is shown first and stored second (D-014).
 - The rules are pure logic, tested without I/O (D-013).
-- Pausing alerts from the menu silences them only; spikes are still recorded.
+- Muted alerts (paused from the menu, or snoozed) are not shown or stored, but spikes are still recorded;
+  the mutes are pure logic in `mutes.py` and saved to `mutes.json` (D-058).
 - A burst of alerts is shown as one "More alerts" (D-047).
+- The thermal rule alerts while macOS is throttling, naming the state and the top apps (D-059).
+- An app whose memory keeps growing for hours is found from the history database every 10 minutes, not
+  every sample, and goes through the same path (D-060).
+- The disk forecast rule alerts when a volume would be full in a few hours at the rate of the last hour; the
+  Stat Collector works it out from the history table every 5 minutes, and Disk free stays a separate rule
+  (D-061).
 
 ### 4.6 Spikes
 
 A spike opens when a rule's duration is met, records the apps on top at its peak, and closes once the
 value stays back below (D-010). Sleep ends it (D-011).
+
+A rule switched off in Settings (`enabled = false`) is left out of the checks, so it raises no alerts and
+opens no spikes; its open spike closes the way a spike of a vanished app does. Pause and Show alerts off
+only suppress the notification; their spikes are still recorded. The memory-pressure option is part of the
+Memory rule and does nothing while Memory is off.
 
 ### 4.7 Menu bar
 
@@ -186,12 +202,13 @@ One file in WAL mode. The daemon writes; the dashboard reads, and writes only it
 | Tab | Shows |
 |---|---|
 | **Live** | Gauges, disks, every app by CPU or memory (D-042), filtered by name (D-057) |
-| **History** | CPU and memory chart over 1h, 24h or 7d, spikes, app rankings (whole or per hour or day, D-056), both filtered by name (D-057), spike-log itself (D-032) |
+| **History** | Yesterday's spike count and main app (D-062), CPU and memory chart over 1h, 24h or 7d, spikes, app rankings (whole or per hour or day, D-056), both filtered by name (D-057), spike-log itself (D-032) |
 | **Alerts** | Alerts and quits of the last 7 days |
-| **Settings** | Every rule and setting, checked before saving (D-028) |
+| **Settings** | Every rule and setting, and the apps ignored by alerts (D-058), checked before saving (D-028) |
 | **Stat Collector** | Status, Start / Stop, start at login, spike-log's own use |
 
-Enter on an app opens its own history screen. Tabs refresh only while visible (D-029), and tables keep
+Enter on an app opens its own history screen. **?** lists the keys that work where you are, read from the
+bindings (D-063). Tabs refresh only while visible (D-029), and tables keep
 the reader's place (D-030). Names from other programs and disks show exactly as written (D-055).
 
 ### 6.1 Quitting apps
@@ -236,5 +253,6 @@ waits for the state it checks (D-041). Running it: [guides/development.md](guide
 - `kernel_task`, and processes that start and end between two samples, count only under
   **(kernel & short-lived)**.
 - System processes read through `ps` show resident memory, not footprint.
-- Apps below the recording limits read as idle; idle and not running look the same.
+- Apps below the recording limits read as idle; idle and not running look the same. The memory growth
+  alert cannot see them either (D-060).
 - Seeing system processes depends on `/bin/ps` staying setuid root.

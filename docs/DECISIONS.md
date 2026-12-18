@@ -533,3 +533,174 @@ keys that typing into the box never triggers. Each tab keeps its own filter, not
 - The charts and spike-log's own usage are never filtered: they describe the whole Mac.
 - Switching tabs with **1**-**5** first drops the focus. Otherwise Textual hands the focus of a table in
   the tab being hidden to a sibling, now the filter box, which pulls its tab back into view.
+
+### D-058: One mute model for pause, snooze and ignored apps
+Pausing alerts, snoozing one rule for one app and ignoring an app all answer one question, "is this
+alert muted now?", so `mutes.py` holds all three: a global pause, an end time per (rule, scope) and an
+end time per app. The alert engine asks `is_muted(rule, scope, now)` in the one place an alert is
+created. The class does no I/O (D-013) and takes a lock, because menu callbacks run on the main thread
+and the engine on the monitor thread (D-015).
+- A muted alert is not shown and not stored, but its spike is still opened, updated and closed
+  (ARCHITECTURE.md §4.5).
+- While a rule is muted its cooldown is cleared, so a rule still over its threshold alerts on the
+  first sample after the mute ends, even if it alerted just before the mute began.
+- Ends are wall-clock times, so a Mac that sleeps through a pause finds it over on wake, and changing the
+  time zone does not move an end that is already set.
+- Mutes are saved to `mutes.json` (atomic write) whenever they change and read at start, so a restart by
+  the guard (D-047) or an upgrade does not un-pause. Ended entries are dropped on load; a missing file is
+  empty and a corrupt one is ignored with one warning.
+- "Until tomorrow" ends at the next local midnight, taken from the local calendar date and not as
+  "24 hours from now", so it is right on days with 23 or 25 hours. Pausing at 23:59 ends a minute later.
+- Resume ends the pause only; snoozes and ignored apps stay.
+- Each muted alert logs at DEBUG; pausing and resuming log at INFO.
+
+Snoozing from a card: every card except "More alerts" has a **Snooze** pull-down with "Snooze for 15 minutes" and
+"Snooze for 1 hour", which snoozes that one (rule, scope) in the shared mutes and closes the card. The item list is
+one pure function in `cards.py`. An open pull-down counts as the pointer being over the card (D-053).
+
+Muting an app from its card: a per-app card (rules starting `app_`, never the pseudo-apps of D-005) adds to the pull-down
+"Don't alert for <App> for 1 hour" and "Never alert for <App>". Both only stop alerts: spikes and history
+are still recorded for the app (History keeps the truth), and nothing about the app itself is touched (P2).
+- The hour is a per-app entry in the shared mutes and is saved with them. "Never" is the permanent list
+  `alerts.ignore_apps` in `config.toml`, the only place it lives; the two are never copied into each other.
+- The check is made where an alert would be raised, for per-app rules only. CPU, memory and disk alerts
+  still fire when their top app is on the list, so a real system problem is never hidden.
+- Names match exactly, including case, spaces and accents, as the card writes them: `chrome` is not
+  `Chrome`, and a name grouped by D-009 is the group's name.
+- Cards for the app close at once; the list takes effect on the next sample through the config reload.
+  The daemon adds a name by loading the file, appending and saving atomically; it refuses when the file
+  can't be parsed, so a hand edit being typed is never overwritten with defaults.
+- The list follows D-028: a value that isn't a list, or has over 200 names, is ignored with one log line;
+  blank, repeated, non-text and over-200-character entries are dropped. The Settings tab shows each name
+  as plain text with a Remove button, and on Save removes only the names removed there, so entries added
+  meanwhile by a card or by hand are kept. Reset to defaults empties the list.
+
+### D-059: The thermal rule alerts on macOS's thermal state
+macOS slows the CPU down when the Mac runs hot, and nothing else spike-log watches shows it: the CPU
+rule sees a busy Mac, not a throttled one. `NSProcessInfo.thermalState()` reports 0 nominal, 1 fair,
+2 serious, 3 critical, and "throttling" means serious or more.
+- The state is read once per sample on the monitor thread, inside the tick's autorelease pool (D-047),
+  and kept on `Snapshot.thermal` with default 0 so older snapshots and fakes stay valid. The
+  `NSProcessInfo` object is kept, so a read is one call.
+- The rule's threshold is the lowest state that alerts: default 2, limited to 1 to 3 as a whole number
+  (D-028). It uses the usual duration (30 s) and cooldown (15 min); the dip rule (D-010) and the sleep
+  gap (D-011) apply, so a state flapping between fair and serious is one spike.
+- A spike's peak is the state number, shown by name (`serious`) in History; the alert names the state and
+  the top CPU apps, because the reason the Mac is hot is the point.
+- When PyObjC or the call fails, the state is 0 (nominal) and one warning is logged; later ticks skip the
+  call. It never raises in a tick (D-007).
+- On by default after an upgrade: it needs no setup and costs one call a sample. Defaults are to be
+  confirmed in review.
+
+### D-060: Memory growth is found from the database every 10 minutes
+An app that leaks grows for hours, which a sample every 5 s cannot show and per-app state in the daemon
+would have to keep (D-012). The Monitor instead reads the last hours of `app_usage` at most every 10
+minutes (and again after a sleep), one grouped query for the peak memory of each app per 5 minutes,
+runs the pure function in `leak.py` and keeps the verdict as a set of at most 20 apps, the biggest
+growth first. The set rides on the Snapshot, so the engine's cooldown, pause, spikes and burst limit
+(D-047) apply as to any per-app rule: `app_leak`. Nothing is kept per app between checks, and a restart
+of the daemon loses nothing because the data is in the database. If the database fails the verdict is
+empty and the failure is logged once (D-048).
+- **Config:** `alerts.leak` is a Rule. `duration` is the window in seconds (default 3 h, 2 h to 24 h),
+  `threshold` the growth in MB (default 300, 1 to 100,000), cooldown 6 h. The engine sees the rule with
+  a duration of 0, since the window is already behind it.
+- **The test:** the window is cut into one-hour slices. Each slice's peak must be at least 97% of the
+  previous one, the last slice must rise by at least the threshold ÷ (4 × slices), the
+  growth from the first to the last value must reach the threshold, the latest value must be within 3%
+  of the window's peak, and no single 5-minute step may carry more than 40% of the growth. A jump that
+  stays flat, a sawtooth and a browser that grew once all fail one of these.
+- **Restart:** a drop of more than 30% between two points starts the series again after it, so the
+  window must fill again.
+- **Sleep:** a gap of more than 15 minutes counts as one step, so it neither counts as time nor resets
+  the series. The window needs 80% of its points. Rows are read back twice the window, so a sleep longer
+  than the window delays detection until it refills; it never causes an alert.
+- **Not seen:** apps below the recording limits (`app_min_cpu`, `app_min_mem_mb`) have no rows and read
+  as idle (ARCHITECTURE §10). Pseudo-apps (D-005) and spike-log itself (D-047) are skipped. An app that
+  quits has no recent row and is not reported.
+- It only alerts. Nothing is quit automatically (P2).
+
+### D-061: A disk-full forecast from the last hour of history
+Free-space history already sits in `disk_samples`, so the forecast reads it instead of keeping a second
+series. The Stat Collector works it out at most every 5 minutes from the rows of the last window
+(`alerts.disk_forecast.duration`, 1 h by default, at least 30 min), caches the result on the snapshot and
+lets a normal rule, `disk_forecast`, compare it with the threshold (hours; default 6). One query over the
+`ts` index reads about 480 rows for four volumes, so the tick itself does no database work (P1). A
+database error is handled like any other (D-048): the forecast is skipped until the next try.
+
+The method is a least-squares line of free bytes against epoch seconds, so daylight saving changes do
+not skew it; hours to full is the latest free figure divided by the line's downhill rate. Free space is
+Finder's "important usage" figure, which counts purgeable space (D-006), so it can jump up when macOS
+purges and a file written and deleted draws a sawtooth. A forecast is made only when all of these hold,
+and otherwise there is none:
+- At least 6 points, spanning at least half the window, with no gap longer than 3 history intervals
+  inside (D-011): a sleep or an ejected disk restarts the series at the gap.
+- Free space fell by at least 1 GB over the window, and the latest figure is above 0 (a full disk is the
+  percent rule's, not a forecast of 0 hours).
+- Both halves of the window fall, each at least a quarter as steeply as the whole: one big drop followed
+  by a flat stretch does not count.
+- Six 10-minute averages rise by no more than a tenth of what they fall: a purge jump or a sawtooth is
+  rejected until it leaves the window.
+
+The rule's `duration` is the length of the trend, so the engine does not also wait for a breach to last
+that long; the cooldown (1 h) applies as for other rules. Its scope is the volume's label, only volumes in
+the latest snapshot are checked (an ejected disk is skipped), and volumes that share one APFS container
+are listed once (D-006), so one alert. A spike keeps the forecast it opened with, since a lower number is
+not a higher peak.
+
+Time is shown by one function for the alert, the History spike value and the Alerts tab: minutes below
+an hour in steps of 5, then whole hours up to 48 h, then days, and "more than 30 days" beyond a month;
+never "about 0 h". The text names the volume and shows the free space and the rate, and suggests nothing
+to delete or quit (P2).
+
+The percent rule (`disk_free`) is separate and not merged: a nearly full disk can fire both, each with its
+own cooldown, because one says how full the disk is and the other how fast it is filling.
+
+### D-062: History opens with a one-line summary of yesterday
+The top of History says how yesterday went, so a glance answers "was the Mac troubled?":
+`Yesterday: no spikes`, `Yesterday: 1 spike, mostly Safari`, `Yesterday: 4 spikes, mostly Chrome`, or
+`Yesterday: no data`.
+- Yesterday is the local calendar day, from local midnight to the next local midnight, computed from a
+  local date, not as now minus 86,400 s, so a 23 h or 25 h daylight saving day is right. The text follows
+  the clock: the tab's 30 s refresh recomputes the day, so it changes by itself after midnight.
+- A spike counts in the day it started (D-056), whether or not it has ended.
+- "Mostly" is the app that came first in the top apps of the most spikes; a per-app spike counts its own
+  app. The pseudo-apps of D-005 never count. Ties go to the higher peak, then to the name. With no spikes
+  or no named app, "mostly" is left out.
+- No samples in the day is `no data`, not `no spikes`: spike-log was not running, or the history is
+  shorter than two days (`retention_days` 1).
+- It is one indexed query per refresh, only while the tab is shown, and reads only: a damaged or empty
+  history gives `no data` (D-049).
+- Like the charts, it describes the whole Mac: the range picker, Aggregate and the filter of D-057 do not
+  change it.
+- The app name is inserted as plain text (D-055).
+
+### D-063: A key list that is built from the bindings
+**?** opens a list of the keys that work where you are: the current tab's, then the ones that work
+everywhere. On an app's history screen it lists that screen's keys instead.
+- The list is read from the `BINDINGS` of the app, the tab views, the chart and the history screen, hidden
+  ones included, so a new binding appears without anyone retyping it. Keys that are not bindings (Enter on
+  a row is a message handler) are one table, `EXTRA` in `tui/keys_help.py`.
+- A test compares those keys with the Keys table in usage.md both ways: a key in the code but not in the
+  document, or in the document but not in the list, fails it.
+- **?** is a character. In the filter box, a Settings number box and a Select (open or closed) it is
+  typed, not a command, as with the other dashboard keys (D-057): `check_action` refuses it while the focus
+  is in one.
+- It is not offered in the quit dialog, which keeps its confirmation alone (D-033, D-034).
+- The list is a modal screen over the tabs: they keep refreshing underneath, and their tables, scroll
+  positions and filters stay as they were (D-030).
+- Textual's own key panel is not used: it lists only the bindings shown in the footer, and has no place
+  for the keys that are not bindings.
+
+### D-064: `spike-log doctor` only reads
+`doctor` runs four checks (login item, `/bin/ps` setuid root as D-003 needs, history database, Command Line
+Tools) and prints a status (`ok`, `warn`, `fail`, `info`), a message and, for `warn` and `fail`, one fix.
+It exits 1 when a check failed and 0 otherwise, so a warning never breaks a script. It never starts, stops,
+repairs or writes anything (P2, D-025): the database is opened read-only with the short `PRAGMA
+quick_check`, not `integrity_check`, and a write-ahead-log file nobody has open is opened `immutable` so
+the read creates no `-wal` or `-shm`. A locked file is busy, not damaged (D-025, D-048). A missing login
+item is `info` because start at login is optional; a missing history file is `info` too. A `/bin/ps`
+without the bit is a warning with no chmod advice, since SIP forbids it: update macOS or turn off
+`sampling.system_processes`. A stale newest sample is only a warning while the Stat Collector runs, after
+24 live intervals and at least two minutes, because the self-guard may sample up to 8× less often (D-017).
+Whether a newer Command Line Tools exists is not checked: it needs the network (P4). A check that raises
+becomes a `fail` line and the others still run.

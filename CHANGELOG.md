@@ -9,6 +9,39 @@ Versions and releases: docs/guides/releasing.md.
 
 ## [Unreleased]
 
+### Added
+
+- **Pause alerts** has For 15 minutes and Until tomorrow, next to For 1 hour, Until resumed and Resume. The
+  menu shows when the pause ends, `spike-log status` shows it too, and a pause now lasts through a restart.
+  Spikes are still recorded while paused, and a rule still over its limit alerts as soon as the pause ends.
+- **Snooze on alert cards**: a Snooze pull-down on each card stops that rule's alerts for that volume or app
+  for 15 minutes or 1 hour, and survives a restart.
+- **Mute an app from its alert card**: a per-app card's pull-down also stops alerts for that app for 1 hour,
+  or for good (`alerts.ignore_apps`, listed with Remove in the Settings tab). History still records the app, and
+  CPU, memory and disk alerts still fire.
+- **Thermal alerts.** spike-log now alerts when macOS slows the Mac down to stay cool (thermal state
+  serious by default, adjustable), naming the state and the apps using the most CPU. It is **on by default for
+  everyone after the upgrade**; change the level or turn it off in Settings (Thermal row).
+- **Memory growth alert**: an alert when one app's memory keeps growing for hours (by default 300 MB
+  over 3 h), such as "Safari: memory grew from 1.2 GB to 2.8 GB over 3 h". A jump that stays flat, a
+  rise and fall, or a restarted app does not alert. It has its own row in Settings and its spikes open
+  the app's history. Apps below the history recording limits are not seen.
+- **Disk-full forecast**: an alert such as "At this rate, Macintosh HD is full in about 3 h (12.4 GB free,
+  falling 4 GB/h)", from how fast free space fell over the last hour. It stays quiet for short writes,
+  macOS freeing space and one big drop that stopped. Set it in Settings (Disk forecast); it can fire
+  together with Disk free.
+- The History tab opens with a line for yesterday, such as "Yesterday: 4 spikes, mostly Chrome", or "no spikes"
+  or "no data" when spike-log was not recording.
+- Press **?** in the dashboard to list the keys that work on the tab you are on, or on an app's history
+  screen; **?** or **Esc** closes the list. The footer shows the hint.
+- `spike-log doctor` checks the login item, `/bin/ps`, the history database and the Command Line Tools,
+  names a fix for each problem, and changes nothing.
+
+### Changed
+
+- In the Settings tab, "Also alert on critical memory pressure" is greyed out while the Memory rule is off,
+  and the rule table fits an 80-column terminal.
+
 ## [0.5.3] - 2026-12-15
 
 ### Changed
